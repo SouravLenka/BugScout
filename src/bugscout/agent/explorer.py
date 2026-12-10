@@ -9,7 +9,10 @@ from bugscout.detectors import detect_findings
 
 def _same_origin(candidate: str, origin: tuple[str, str, int | None]) -> bool:
     parsed = urlparse(candidate)
-    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    try:
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    except ValueError:
+        return False
     return (parsed.scheme, parsed.hostname or "", port) == origin
 
 
