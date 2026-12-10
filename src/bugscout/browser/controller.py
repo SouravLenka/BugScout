@@ -17,7 +17,7 @@ class BrowserController:
         try:
             from playwright.sync_api import sync_playwright
         except ImportError as exc:
-            raise RuntimeError("Playwright is not installed. Run: pip install -e ".[browser]" and then: playwright install chromium") from exc
+            raise RuntimeError("Playwright is not installed. Run: pip install -e '.[browser]' and then: playwright install chromium") from exc
 
         out = Path(output_dir).expanduser().resolve()
         out.mkdir(parents=True, exist_ok=True)
