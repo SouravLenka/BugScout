@@ -53,6 +53,9 @@ def main() -> int:
     if not args.url:
         print("BugScout: --url is required with --launch.", file=sys.stderr)
         return 2
+    if not 1 <= args.max_pages <= 10:
+        print("BugScout: --max-pages must be between 1 and 10.", file=sys.stderr)
+        return 2
     if not manifest.startup_proposals or not 0 <= args.proposal_index < len(manifest.startup_proposals):
         print("BugScout: selected startup proposal does not exist.", file=sys.stderr)
         return 2
@@ -74,7 +77,6 @@ def main() -> int:
 
     from bugscout.agent import explore_local_site
     from bugscout.environment import EnvironmentRunner
-    from bugscout.detectors import detect_findings
     from bugscout.reporting import write_report
 
     runner = EnvironmentRunner()
