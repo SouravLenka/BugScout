@@ -4,13 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bugscout"
-version = "0.1.0"
-description = "Autonomous AI-powered software testing agent"
+version = "0.2.0"
+description = "Autonomous software testing agent for local web applications"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
+browser = ["playwright>=1.48,<2"]
 dev = ["pytest>=8.0", "ruff>=0.5"]
 
 [project.scripts]
