@@ -8,73 +8,91 @@ BugScout is designed to act as an autonomous QA engineer for locally running web
 
 ## Project status
 
-**Current milestone: Architecture and Phase 1 foundation**
+**Current milestone: Phase 1 — Project Analyzer implemented; local launch and browser inspection next.**
 
-The repository is being organized around a modular Python testing engine, a browser-control layer, project analysis, safety controls, finding validation, and reporting. The first implementation milestone is intentionally non-agentic: prove that BugScout can inspect a local project, launch it with explicit developer approval, open it in Chromium, and collect reliable observations before introducing an LLM.
+The first working component inspects project metadata without executing project code. It detects a limited set of common JavaScript and Python frameworks, identifies package-manager lockfiles, and proposes a startup command only when a known pattern is present. Every proposal is explicitly marked as requiring approval.
 
-See:
-- [System architecture](docs/architecture.md)
-- [Development roadmap](docs/roadmap.md)
-- [Safety model](docs/safety-model.md)
-- [Architecture decisions](docs/decisions/0001-initial-architecture.md)
+## Current capabilities
+
+- Bounded filesystem scan with depth and file-count limits.
+- Skips dependency/build/cache directories and does not follow symlinks.
+- Excludes environment files and common credential filenames.
+- Detects React, Vite, Next.js, Vue, Angular, Svelte, Nuxt, Express, FastAPI, Flask, Django and Streamlit metadata.
+- Detects npm, pnpm, Yarn and Bun lockfiles.
+- Proposes a small set of common local startup commands.
+- Prints a human-readable summary or machine-readable JSON.
+- Does not execute startup commands, install dependencies, modify source files, or read application source into an LLM.
+
+Detection is heuristic and intentionally conservative. An identified framework or startup proposal is not a guarantee that the application will run.
+
+## Quick start
+
+Requires Python 3.11 or newer.
+
+```bash
+python -m venv .venv
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
+# macOS / Linux:
+source .venv/bin/activate
+
+python -m pip install -e ".[dev]"
+bugscout .
+```
+
+Print the full manifest as JSON:
+
+```bash
+bugscout "C:/path/to/your/project" --json
+```
+
+Run the unit tests:
+
+```bash
+pytest
+```
 
 ## Intended workflow
 
 1. **Select project** — developer chooses a local project directory.
-2. **Analyze project** — inspect project metadata, framework indicators, entry points, routes and dependencies without ingesting the entire codebase into an LLM.
+2. **Analyze project** — inspect project metadata, framework indicators, entry points and dependencies without ingesting the entire codebase into an LLM.
 3. **Prepare environment** — identify a likely startup command and show it to the developer for approval.
 4. **Launch locally** — start the app as a managed process and wait for its local URL to respond.
 5. **Observe in browser** — use Playwright to inspect the DOM/accessibility structure, page state, screenshots, console messages and network failures.
-6. **Explore intelligently** — in later phases, an agent will select actions using an Observe → Analyze → Plan → Act → Verify loop.
+6. **Explore intelligently** — later, an agent will select actions using an Observe → Analyze → Plan → Act → Verify loop.
 7. **Validate and report** — verify candidate issues, deduplicate findings, attach evidence and produce actionable reports.
 
-## Initial technical direction
+## Technical direction
 
 | Area | Initial choice |
 |---|---|
 | Core engine | Python 3.11+ |
 | Browser automation | Playwright for Python |
 | Initial browser | Chromium |
-| Local application startup | Explicitly approved subprocess |
-| Project inspection | Filesystem/configuration analysis; AST or syntax-aware parsing later |
 | Agent orchestration | Small custom observe–reason–act loop initially |
-| LLM | Local-first option under evaluation; no model is required for Phase 1 |
-| API/dashboard | Deferred until the core engine is proven |
-| Findings and session storage | Structured JSON initially; SQLite when session persistence is introduced |
-| Reports | JSON and Markdown initially; HTML later |
+| LLM | Local-first option under evaluation; not required for Phase 1 |
+| Reports | JSON and Markdown initially |
 
-These are architecture starting points, not claims that every component is implemented.
+See [system architecture](docs/architecture.md), [development roadmap](docs/roadmap.md), [safety model](docs/safety-model.md), and [architecture decisions](docs/decisions/0001-initial-architecture.md).
 
 ## Safety principles
 
 - Never execute a project's startup command without showing the exact command and receiving developer approval.
 - Treat the selected project and its scripts as untrusted input.
 - Start with local test applications; do not target production systems or production data.
-- Do not automatically install dependencies, edit source files, submit sensitive forms, or perform destructive actions.
+- Do not automatically install dependencies, edit source files, or submit sensitive forms.
 - Keep browser actions bounded by time, step, navigation and resource budgets.
 - Do not expose environment files, credentials, tokens or other secrets in model context or reports.
 - Clearly distinguish observed evidence from AI-generated hypotheses.
 
-## Phase 1 scope
+## Development roadmap
 
-- Select and validate a local project folder.
-- Inspect basic project metadata and identify likely startup instructions.
-- Require approval before launching the project.
-- Start the application and wait for a local health response.
-- Open Chromium through Playwright.
-- Capture an initial page snapshot and screenshot.
-- Collect JavaScript console errors, uncaught page errors and failed network requests.
-- Save the session evidence locally.
-
-Phase 1 does **not** include autonomous AI exploration, automated form submission, source-code modification, dependency installation, or production testing.
-
-## Repository layout
-
-See the architecture document for the complete proposed layout and module responsibilities. The repository will be populated incrementally; directories are introduced as their corresponding milestone is implemented.
-
-## Development
-
-Implementation instructions will be added with the Phase 1 code. For now, the architecture and roadmap documents define the intended boundaries and development order.
+- **Phase 1 — The Hands:** project analysis, approved local startup, browser inspection and evidence capture.
+- **Phase 2 — The Brain:** constrained LLM-driven Observe–Analyze–Plan–Act–Verify loop.
+- **Phase 3 — Memory:** state-aware multi-page exploration and loop prevention.
+- **Phase 4 — Project understanding:** framework adapters and source-aware route/form mapping.
+- **Phase 5 — Reporting:** validated, deduplicated, evidence-backed findings.
+- **Phase 6 — Advanced QA:** accessibility, responsive, visual, performance and test generation.
 
 ## License
 
