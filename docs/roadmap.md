@@ -13,14 +13,16 @@
 - [x] Unit test coverage for approval and local-target policy.
 - [x] CI workflow for pytest and Ruff.
 - [ ] Run the suite on Windows and Linux and resolve platform-specific issues.
-- [ ] Add an intentionally buggy local fixture and end-to-end smoke test.
+- [x] Add an intentionally buggy local fixture and static-project launch proposal.
+- [ ] Add an end-to-end browser smoke test that runs with installed Chromium.
 - [ ] Improve process-tree cleanup and readiness diagnostics on Windows.
 
 **Acceptance:** a supported fixture launches only after approval, becomes ready, is inspected locally, produces evidence, and is stopped even when inspection fails.
 
 ## Phase 2 — The Brain: Constrained Autonomous Exploration
 
-- [ ] Typed observation, action and decision contracts.
+- [x] Typed page observations and bounded same-origin link exploration (rule-based first planner).
+- [ ] Typed model decision and browser action contracts.
 - [ ] Allowlisted actions: inspect, click safe internal link, open menu, select non-destructive control, scroll.
 - [ ] Configurable local model adapter and structured planner output.
 - [ ] Observe → Analyze → Plan → Act → Verify loop.
@@ -49,7 +51,8 @@
 - [ ] Normalized finding schema, severity and confidence.
 - [ ] Deterministic console, network, broken-link and layout checks.
 - [ ] Candidate validation and duplicate grouping.
-- [ ] JSON and Markdown reports with reproduction steps.
+- [x] Initial JSON and Markdown reports with evidence-backed deterministic observations.
+- [ ] Full reproduction sequences and HTML report.
 - [ ] Evidence attachments and finding-to-evidence links.
 
 ## Phase 6 — Advanced QA
