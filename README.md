@@ -59,6 +59,14 @@ Choose a URL matching the startup command's configured port. BugScout will show 
 bugscout "C:/path/to/your/project" --launch --url http://127.0.0.1:5173 --max-pages 5
 ```
 
+A seeded test site is included at `tests/fixtures/buggy_web_app`. You can use it to exercise the workflow without installing a web framework:
+
+```powershell
+bugscout tests/fixtures/buggy_web_app --launch --url http://127.0.0.1:8000 --max-pages 5
+```
+
+Review the proposed command and type `YES` when prompted. The fixture intentionally contains detectable issues and a second page for same-origin crawling.
+
 Evidence is written under `bugscout-artifacts/<UTC timestamp>/`:
 
 - `application.log` — application stdout/stderr.
