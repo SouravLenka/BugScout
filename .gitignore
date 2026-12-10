@@ -24,6 +24,7 @@ secrets/
 # Generated test evidence
 reports/
 artifacts/
+bugscout-artifacts/
 screenshots/
 *.log
 
