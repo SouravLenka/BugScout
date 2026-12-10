@@ -61,10 +61,13 @@ def detect_project(root: Path, files: list[Path], metadata: list[Path]) -> Proje
 
     if package or "package.json" in metadata_names:
         languages.add("JavaScript")
-        dependencies = {
-            **(package.get("dependencies") or {}),
-            **(package.get("devDependencies") or {}),
-        }
+        dependencies_raw = package.get("dependencies")
+        dev_dependencies_raw = package.get("devDependencies")
+        dependencies = {}
+        if isinstance(dependencies_raw, dict):
+            dependencies.update(dependencies_raw)
+        if isinstance(dev_dependencies_raw, dict):
+            dependencies.update(dev_dependencies_raw)
         for key, label in JS_FRAMEWORKS.items():
             if key in dependencies:
                 frameworks.add(label)
@@ -87,19 +90,21 @@ def detect_project(root: Path, files: list[Path], metadata: list[Path]) -> Proje
     python_markers = {"pyproject.toml", "requirements.txt", "Pipfile", "setup.py", "setup.cfg"}
     if metadata_names.intersection(python_markers) or any(name.endswith(".py") for name in relative_files):
         languages.add("Python")
-        dependency_text = " ".join(
-            str(item).lower() for item in (
-                pyproject.get("project", {}).get("dependencies", [])
-                if isinstance(pyproject.get("project", {}).get("dependencies", []), list) else []
-            )
-        )
-        optional = pyproject.get("project", {}).get("optional-dependencies", {})
+        project_metadata = pyproject.get("project", {})
+        if not isinstance(project_metadata, dict):
+            project_metadata = {}
+        declared_dependencies = project_metadata.get("dependencies", [])
+        if not isinstance(declared_dependencies, list):
+            declared_dependencies = []
+        dependency_text = " ".join(str(item).lower() for item in declared_dependencies)
+        optional = project_metadata.get("optional-dependencies", {})
         if isinstance(optional, dict):
             dependency_text += " " + " ".join(str(x).lower() for values in optional.values() if isinstance(values, list) for x in values)
         requirements = root / "requirements.txt"
-        if requirements.is_file():
+        if requirements.is_file() and not requirements.is_symlink():
             try:
-                dependency_text += " " + requirements.read_text(encoding="utf-8", errors="ignore").lower()
+                if requirements.stat().st_size <= 1_000_000:
+                    dependency_text += " " + requirements.read_text(encoding="utf-8", errors="ignore").lower()
             except OSError:
                 pass
         for key, label in PY_FRAMEWORKS.items():
