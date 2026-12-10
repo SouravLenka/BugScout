@@ -49,10 +49,11 @@ class BrowserController:
               title: document.title,
               text: (document.body?.innerText || '').slice(0, 12000),
               links: [...document.querySelectorAll('a[href]')].filter(e => e.getClientRects().length).slice(0, 150).map(e => ({text:(e.innerText||e.getAttribute('aria-label')||'').trim().slice(0,180), href:e.href})),
-              buttons: [...document.querySelectorAll('button,[role=button],input[type=button],input[type=submit]')].filter(e => e.getClientRects().length).slice(0, 150).map(e => ({text:(e.innerText||e.value||e.getAttribute('aria-label')||'').trim().slice(0,180), disabled:!!e.disabled, type:e.getAttribute('type')})),
+              buttons: [...document.querySelectorAll('button,[role=button],input[type=button],input[type=submit]')].filter(e => e.getClientRects().length).slice(0, 150).map(e => ({text:(e.innerText||e.value||e.getAttribute('aria-label')||'').trim().slice(0,180), disabled:!!e.disabled, type:e.getAttribute('type'), aria_label:e.getAttribute('aria-label')||''})),
               forms: [...document.forms].slice(0, 50).map(f => ({method:(f.method||'get').toLowerCase(), action:f.action, fields:[...f.elements].slice(0,50).map(e=>({tag:e.tagName.toLowerCase(),type:e.type||'',name:e.name||'',required:!!e.required}))})),
               viewport: {width: innerWidth, height: innerHeight, documentWidth: document.documentElement.scrollWidth, documentHeight: document.documentElement.scrollHeight},
-              horizontalOverflow: document.documentElement.scrollWidth > innerWidth
+              horizontalOverflow: document.documentElement.scrollWidth > innerWidth,
+              images: [...document.images].filter(e => e.getClientRects().length).slice(0,100).map(e => ({src:e.currentSrc||e.src, alt_present:e.hasAttribute('alt')}))
             })""")
             result = {
                 "url": snapshot["url"], "http_status": response.status if response else None,
