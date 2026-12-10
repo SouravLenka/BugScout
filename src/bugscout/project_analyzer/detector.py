@@ -138,6 +138,14 @@ def detect_project(root: Path, files: list[Path], metadata: list[Path]) -> Proje
                 source="pyproject.toml / requirements.txt",
             ))
 
+    if "index.html" in relative_files and not proposals:
+        proposals.append(StartupProposal(
+            command=("python", "-m", "http.server", "8000", "--bind", "127.0.0.1"),
+            working_directory=str(root),
+            reason="Static index.html detected; Python's built-in server can serve this folder locally.",
+            source="index.html",
+        ))
+
     if "Cargo.toml" in metadata_names:
         languages.add("Rust")
     if "go.mod" in metadata_names:
@@ -146,7 +154,7 @@ def detect_project(root: Path, files: list[Path], metadata: list[Path]) -> Proje
         languages.add("PHP")
 
     project_name = str(package.get("name") or pyproject.get("project", {}).get("name") or root.name)
-    project_type = "web" if frameworks or "package.json" in metadata_names else ("python" if "Python" in languages else "unknown")
+    project_type = "web" if frameworks or "package.json" in metadata_names or "index.html" in relative_files else ("python" if "Python" in languages else "unknown")
     entry_points = [name for name in (
         "index.html", "src/main.tsx", "src/main.jsx", "src/main.ts", "src/main.js",
         "main.py", "app.py", "manage.py", "server.js", "index.js",
