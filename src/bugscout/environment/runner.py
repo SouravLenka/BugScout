@@ -118,15 +118,13 @@ class EnvironmentRunner:
             return
         try:
             if os.name == "nt":
-                app.process.terminate()
-            else:
-                os.killpg(app.process.pid, signal.SIGTERM)
-            app.process.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            if os.name == "nt":
                 subprocess.run(["taskkill", "/PID", str(app.process.pid), "/T", "/F"], capture_output=True, check=False)
             else:
-                os.killpg(app.process.pid, signal.SIGKILL)
+                os.killpg(app.process.pid, signal.SIGTERM)
+                try:
+                    app.process.wait(timeout=timeout)
+                except subprocess.TimeoutExpired:
+                    os.killpg(app.process.pid, signal.SIGKILL)
             app.process.wait(timeout=timeout)
         except ProcessLookupError:
             app.process.wait()
