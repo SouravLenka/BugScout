@@ -73,6 +73,8 @@ def main() -> int:
 
     from bugscout.browser import BrowserController
     from bugscout.environment import EnvironmentRunner
+    from bugscout.detectors import detect_findings
+    from bugscout.reporting import write_report
 
     runner = EnvironmentRunner()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -86,9 +88,13 @@ def main() -> int:
             print("Application did not become ready. Check:", log_path, file=sys.stderr)
             return 3
         observation = BrowserController().inspect(app.base_url, output)
+        findings = detect_findings(observation)
+        report_json, report_markdown = write_report(observation, findings, output)
         print(f"Inspected: {observation['url']}")
         print(f"Page title: {observation['title'] or '(none)'}")
         print(f"Console errors: {len(observation['console_errors'])}; page errors: {len(observation['page_errors'])}; failed requests: {len(observation['failed_requests'])}")
+        print(f"Deterministic findings: {len(findings)}")
+        print(f"Reports: {report_json} and {report_markdown}")
         print(f"Evidence: {output}")
         return 0
     except (OSError, RuntimeError, ValueError) as exc:
