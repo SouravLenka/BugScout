@@ -29,6 +29,14 @@ class BrowserController:
             context = browser.new_context(viewport={"width": 1365, "height": 900}, accept_downloads=False)
             page = context.new_page()
             page.set_default_timeout(self.timeout_ms)
+            allowed_host = parsed.hostname
+            def local_only(route):
+                request_host = urlparse(route.request.url).hostname
+                if request_host in {"127.0.0.1", "localhost", "::1"} and request_host == allowed_host:
+                    route.continue_()
+                else:
+                    route.abort()
+            page.route("**/*", local_only)
             page.on("console", lambda msg: console.append({"type": msg.type, "text": msg.text[:1000]}) if msg.type == "error" else None)
             page.on("pageerror", lambda error: page_errors.append(str(error)[:1000]))
             page.on("requestfailed", lambda request: failed_requests.append({"url": request.url[:1000], "method": request.method, "failure": (request.failure or "")[:500]}))
