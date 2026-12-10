@@ -13,15 +13,15 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 
+from bugscout.project_analyzer.models import StartupProposal
+
+
 class _LoopbackRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, request, response, code, message, headers, new_url):
         host = urlparse(new_url).hostname
         if host not in {"127.0.0.1", "localhost", "::1"}:
             return None
         return super().redirect_request(request, response, code, message, headers, new_url)
-
-
-from bugscout.project_analyzer.models import StartupProposal
 
 
 @dataclass
