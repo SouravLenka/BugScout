@@ -20,6 +20,8 @@ BugScout inspects developer-selected local web projects, proposes a startup comm
 - Initial page title, visible text, links, buttons, forms, viewport dimensions and horizontal-overflow observation.
 - Browser console errors, uncaught page exceptions and failed-request collection.
 - Screenshot and JSON evidence output.
+- Initial deterministic signals for HTTP failures, JavaScript exceptions, console errors, failed requests, horizontal overflow, unlabeled buttons and images missing alt attributes.
+- Local JSON and Markdown reports with stable finding IDs, severity, confidence and raw evidence references.
 - Unit tests and a GitHub Actions test/lint workflow.
 
 Detection remains heuristic. A startup proposal is not a guarantee that an application will start successfully.
