@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import subprocess
 import time
 import urllib.error
@@ -10,6 +11,15 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
+
+
+class _LoopbackRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        host = urlparse(new_url).hostname
+        if host not in {"127.0.0.1", "localhost", "::1"}:
+            return None
+        return super().redirect_request(request, response, code, message, headers, new_url)
+
 
 from bugscout.project_analyzer.models import StartupProposal
 
@@ -30,11 +40,13 @@ class EnvironmentRunner:
 
     def validate_local_url(self, url: str) -> str:
         parsed = urlparse(url)
+        try:
+            port = parsed.port
+        except ValueError as exc:
+            raise ValueError("Invalid local port.") from exc
         if parsed.scheme not in {"http", "https"} or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
             raise ValueError("BugScout only accepts HTTP(S) URLs bound to localhost or 127.0.0.1.")
-        if not parsed.port and parsed.scheme == "http":
-            return url.rstrip("/")
-        if parsed.port and not 1 <= parsed.port <= 65535:
+        if port is not None and not 1 <= port <= 65535:
             raise ValueError("Invalid local port.")
         return url.rstrip("/")
 
@@ -92,7 +104,8 @@ class EnvironmentRunner:
                 return False
             try:
                 request = urllib.request.Request(app.base_url, headers={"User-Agent": "BugScout-local-check/0.1"})
-                with urllib.request.urlopen(request, timeout=2) as response:
+                opener = urllib.request.build_opener(_LoopbackRedirectHandler())
+                with opener.open(request, timeout=2) as response:
                     if 200 <= response.status < 500:
                         return True
             except (urllib.error.URLError, TimeoutError, OSError):
@@ -103,9 +116,17 @@ class EnvironmentRunner:
     def stop(self, app: RunningApplication, timeout: float = 5.0) -> None:
         if app.process.poll() is not None:
             return
-        app.process.terminate()
         try:
+            if os.name == "nt":
+                app.process.terminate()
+            else:
+                os.killpg(app.process.pid, signal.SIGTERM)
             app.process.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            app.process.kill()
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/PID", str(app.process.pid), "/T", "/F"], capture_output=True, check=False)
+            else:
+                os.killpg(app.process.pid, signal.SIGKILL)
             app.process.wait(timeout=timeout)
+        except ProcessLookupError:
+            app.process.wait()
