@@ -29,10 +29,11 @@ class BrowserController:
             context = browser.new_context(viewport={"width": 1365, "height": 900}, accept_downloads=False)
             page = context.new_page()
             page.set_default_timeout(self.timeout_ms)
-            allowed_host = parsed.hostname
+            allowed_origin = (parsed.scheme, parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
             def local_only(route):
-                request_host = urlparse(route.request.url).hostname
-                if request_host in {"127.0.0.1", "localhost", "::1"} and request_host == allowed_host:
+                request_url = urlparse(route.request.url)
+                request_origin = (request_url.scheme, request_url.hostname, request_url.port or (443 if request_url.scheme == "https" else 80))
+                if request_origin == allowed_origin:
                     route.continue_()
                 else:
                     route.abort()
