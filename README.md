@@ -17,6 +17,7 @@ BugScout inspects developer-selected local web projects, proposes a startup comm
 - Exact command and working-directory display, followed by a typed approval gate.
 - Managed child process with captured output and bounded local readiness polling.
 - Local-only browser navigation using Playwright Chromium.
+- Bounded autonomous crawling of same-origin links (default 5 pages, maximum 10); external hosts and other local ports are excluded.
 - Initial page title, visible text, links, buttons, forms, viewport dimensions and horizontal-overflow observation.
 - Browser console errors, uncaught page exceptions and failed-request collection.
 - Screenshot and JSON evidence output.
@@ -55,7 +56,7 @@ bugscout "C:/path/to/your/project" --json
 Choose a URL matching the startup command's configured port. BugScout will show the exact command, working directory and target URL. Type `YES` only after reviewing them.
 
 ```powershell
-bugscout "C:/path/to/your/project" --launch --url http://127.0.0.1:5173
+bugscout "C:/path/to/your/project" --launch --url http://127.0.0.1:5173 --max-pages 5
 ```
 
 Evidence is written under `bugscout-artifacts/<UTC timestamp>/`:
@@ -71,7 +72,7 @@ If the application does not become ready, inspect its log. BugScout does not ins
 - No startup command runs without an explicit typed approval.
 - Only analyzer-proposed commands and allowlisted executable names are accepted.
 - Browser navigation and browser requests are restricted to loopback hosts.
-- The initial browser pass is observational: no clicks, form submissions, uploads, downloads or destructive actions.
+- Exploration follows discovered same-origin page links with GET navigation only. It does not click buttons, submit forms, upload/download files or perform destructive actions.
 - The child process receives a reduced environment rather than the full parent environment.
 - BugScout does not edit project source files or automatically install dependencies.
 - The selected project's startup code is still arbitrary code. Review it before approving execution and prefer disposable local test projects.
