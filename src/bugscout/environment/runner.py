@@ -43,7 +43,8 @@ class EnvironmentRunner:
             raise ValueError("Startup proposal is not marked for approval.")
         if tuple(proposal.command) != tuple(approved_command):
             raise ValueError("Approved command does not exactly match the analyzer proposal.")
-        if not approved_command or Path(approved_command[0]).name.lower() not in self.ALLOWED_EXECUTABLES:
+        executable_name = Path(approved_command[0]).name.lower().removesuffix(".exe") if approved_command else ""
+        if not approved_command or executable_name not in self.ALLOWED_EXECUTABLES:
             raise ValueError("Startup executable is not in BugScout's allowlist.")
         cwd = Path(proposal.working_directory).resolve(strict=True)
         if not cwd.is_dir():
