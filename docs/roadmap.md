@@ -4,9 +4,11 @@
 
 **Goal:** Prove that BugScout can safely start and inspect a developer-selected local web application.
 
+**Progress:** The metadata-only Project Analyzer and CLI foundation are implemented. Local process management, readiness checks, Playwright inspection and evidence output remain outstanding.
+
 Deliverables:
-- Local project folder selection and path validation.
-- Basic project metadata and framework detection.
+- [x] Bounded project metadata scanning, framework/language detection and conservative startup proposals (`project_analyzer`).
+- [ ] Local project folder selection and path validation.
 - Startup command proposal with explicit approval.
 - Managed process launch, logs, readiness polling and cleanup.
 - Playwright Chromium launch and initial navigation.
