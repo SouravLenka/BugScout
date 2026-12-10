@@ -2,107 +2,64 @@
 
 ## Phase 1 — The Hands: Local Launch and Browser Inspection
 
-**Goal:** Prove that BugScout can safely start and inspect a developer-selected local web application.
+**Status:** Core foundation implemented; local execution tests and cross-platform validation still required.
 
-**Progress:** The metadata-only Project Analyzer and CLI foundation are implemented. Local process management, readiness checks, Playwright inspection and evidence output remain outstanding.
+- [x] Bounded project metadata scanning and conservative startup proposals.
+- [x] Exact-command approval gate in the CLI.
+- [x] Managed process launch, output capture, readiness polling and cleanup.
+- [x] Loopback-only URL validation.
+- [x] Playwright Chromium initial navigation and read-only observation.
+- [x] Screenshot, page structure and browser telemetry JSON evidence.
+- [x] Unit test coverage for approval and local-target policy.
+- [x] CI workflow for pytest and Ruff.
+- [ ] Run the suite on Windows and Linux and resolve platform-specific issues.
+- [ ] Add an intentionally buggy local fixture and end-to-end smoke test.
+- [ ] Improve process-tree cleanup and readiness diagnostics on Windows.
 
-Deliverables:
-- [x] Bounded project metadata scanning, framework/language detection and conservative startup proposals (`project_analyzer`).
-- [ ] Local project folder selection and path validation.
-- Startup command proposal with explicit approval.
-- Managed process launch, logs, readiness polling and cleanup.
-- Playwright Chromium launch and initial navigation.
-- Initial page snapshot, screenshot, visible links/buttons.
-- Console errors, uncaught page exceptions and failed-request collection.
-- Local JSON evidence output.
+**Acceptance:** a supported fixture launches only after approval, becomes ready, is inspected locally, produces evidence, and is stopped even when inspection fails.
 
-Acceptance criteria:
-- A supported sample project can be selected and identified.
-- The exact startup command is displayed before execution.
-- No startup command runs without explicit approval.
-- A ready local app is opened in Chromium.
-- Snapshot, screenshot and telemetry files are written.
-- Process cleanup works after normal completion and handled failures.
+## Phase 2 — The Brain: Constrained Autonomous Exploration
 
-Out of scope: LLM reasoning, autonomous clicks, automatic dependency installation, form submission, source edits, production URLs.
+- [ ] Typed observation, action and decision contracts.
+- [ ] Allowlisted actions: inspect, click safe internal link, open menu, select non-destructive control, scroll.
+- [ ] Configurable local model adapter and structured planner output.
+- [ ] Observe → Analyze → Plan → Act → Verify loop.
+- [ ] Policy checks before every action; strict step and time budgets.
+- [ ] Every action followed by a fresh observation.
 
-## Phase 2 — The Brain: First Autonomous Agent Loop
-
-**Goal:** Add a local or configurable LLM that can choose the next safe browser action.
-
-Deliverables:
-- Model adapter and structured response schema.
-- Small allowlisted browser tool registry.
-- Observe–Analyze–Plan–Act–Verify loop.
-- One-page exploration with a strict action budget.
-- Reasoning trace that records action intent and verification outcome.
-
-Acceptance criteria:
-- The model selects from allowed tools only.
-- Invalid tool arguments are rejected before execution.
-- Every action is followed by a fresh observation.
-- The agent can stop when it has no safe or useful next action.
+**Acceptance:** the planner can choose only permitted actions, invalid plans are rejected, and the agent stops safely when uncertain or out of budget.
 
 ## Phase 3 — Memory and Controlled Exploration
 
-**Goal:** Explore multiple pages and UI states without repeatedly taking the same actions.
-
-Deliverables:
-- URL and page-state fingerprints.
-- Visited-page and explored-element tracking.
-- Loop and duplicate-action detection.
-- Maximum steps, time, depth and page budgets.
-- Safe form exploration using synthetic values only.
-- Pause/approval for authentication, external navigation and risky actions.
-
-Acceptance criteria:
-- Repeated states are detected and not explored indefinitely.
-- Session budgets always terminate exploration.
-- Risky actions are blocked or require explicit approval.
+- [ ] URL and page-state fingerprints.
+- [ ] Visited pages, explored elements and action history.
+- [ ] Loop prevention, deduplication and navigation depth limits.
+- [ ] Synthetic form values with submission disabled by default.
+- [ ] Pause on authentication, external navigation and risky actions.
 
 ## Phase 4 — Source-Aware Project Understanding
 
-**Goal:** Use source metadata to guide exploration without sending the whole repository to the model.
-
-Deliverables:
-- Framework-specific project adapters.
-- Route, form, link and API endpoint extraction.
-- Component and entry-point hints.
-- Source map linked to browser-discovered pages.
-- Secret and sensitive-file exclusion tests.
-
-Acceptance criteria:
-- Project map identifies supported routes and forms on fixture projects.
-- Extracted metadata is traceable to source paths.
-- Secret-like values are redacted and excluded from model context.
+- [ ] Framework adapters for route and component hints.
+- [ ] Form, API endpoint and navigation map extraction.
+- [ ] Source-to-browser page correlation.
+- [ ] Secret exclusion and redaction tests.
 
 ## Phase 5 — Finding Validation and Reporting
 
-**Goal:** Turn raw observations into actionable, reproducible bug reports.
+- [ ] Normalized finding schema, severity and confidence.
+- [ ] Deterministic console, network, broken-link and layout checks.
+- [ ] Candidate validation and duplicate grouping.
+- [ ] JSON and Markdown reports with reproduction steps.
+- [ ] Evidence attachments and finding-to-evidence links.
 
-Deliverables:
-- Finding schema and severity taxonomy.
-- Deterministic checks for broken interactions, console errors and failed requests.
-- Candidate validation and deduplication.
-- JSON and Markdown reports; HTML report later.
-- Evidence capture and reproduction sequence.
+## Phase 6 — Advanced QA
 
-Acceptance criteria:
-- Every finding links to evidence.
-- Duplicate symptoms are grouped.
-- Observations and inferred explanations are clearly distinguished.
-- Reports contain enough steps to reproduce supported defects.
+- [ ] Accessibility scans with axe-core.
+- [ ] Responsive viewport checks and visual regression.
+- [ ] Performance audits.
+- [ ] Additional browser engines.
+- [ ] Authorized test-account workflows.
+- [ ] Playwright test generation for validated findings.
+- [ ] Benchmark suite with seeded defects and measurable recall/false-positive rates.
 
-## Phase 6 — Advanced QA Capabilities
-
-Potential extensions:
-- Accessibility scans (axe-core).
-- Responsive viewport checks.
-- Visual layout and regression comparisons.
-- Performance audits (for example, Lighthouse).
-- Multiple browser engines.
-- Authorized test-account workflows.
-- Playwright test generation for validated defects.
-- Coverage metrics and a deliberately buggy benchmark application.
-
-These extensions should be prioritized only after the earlier phases have measurable reliability.
+Features advance only when the previous milestone has repeatable tests and measurable reliability.
