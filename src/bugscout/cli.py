@@ -106,6 +106,7 @@ def main() -> int:
             "console_errors": [error for item in observations for error in item["console_errors"]],
             "page_errors": [error for item in observations for error in item["page_errors"]],
             "failed_requests": [error for item in observations for error in item["failed_requests"]],
+            "blocked_external_requests": [error for item in observations for error in item.get("blocked_external_requests", [])],
         }
         report_json, report_markdown = write_report(summary, findings, output)
         print(f"Start URL: {app.base_url}")
