@@ -4,6 +4,16 @@ import json
 import urllib.error
 import urllib.request
 from bugscout.agent.contracts import AgentAction, CandidateLink
+from urllib.parse import urlparse
+
+
+class _LocalRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        parsed = urlparse(new_url)
+        if parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost", "::1"}:
+            return super().redirect_request(request, response, code, message, headers, new_url)
+        return None
+
 
 class RuleBasedPlanner:
     def choose(self, url: str, title: str, links: list[CandidateLink], visited: set[str]) -> AgentAction:
@@ -17,7 +27,6 @@ class OllamaPlanner:
     def __init__(self, model: str, endpoint: str = "http://127.0.0.1:11434/api/chat", timeout: float = 20.0):
         if not model or len(model) > 100:
             raise ValueError("A valid local model name is required.")
-        from urllib.parse import urlparse
         parsed = urlparse(endpoint)
         if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
             raise ValueError("Ollama endpoint must be a local HTTP address.")
@@ -32,7 +41,8 @@ class OllamaPlanner:
         body = json.dumps({"model": self.model, "stream": False, "format": "json", "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "options": {"temperature": 0}}).encode()
         request = urllib.request.Request(self.endpoint, data=body, headers={"Content-Type": "application/json"}, method="POST")
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            opener = urllib.request.build_opener(_LocalRedirectHandler())
+            with opener.open(request, timeout=self.timeout) as response:
                 result = json.loads(response.read(1_000_000))
             content = result.get("message", {}).get("content", "")
             return AgentAction.from_dict(json.loads(content))
