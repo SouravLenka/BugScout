@@ -17,7 +17,6 @@ class OllamaPlanner:
     def __init__(self, model: str, endpoint: str = "http://127.0.0.1:11434/api/chat", timeout: float = 20.0):
         if not model or len(model) > 100:
             raise ValueError("A valid local model name is required.")
-        parsed = urllib.request.urlparse(endpoint) if hasattr(urllib.request, "urlparse") else None
         from urllib.parse import urlparse
         parsed = urlparse(endpoint)
         if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
