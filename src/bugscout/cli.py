@@ -20,6 +20,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", default="bugscout-artifacts", help="Evidence output directory (default: ./bugscout-artifacts)")
     parser.add_argument("--startup-timeout", type=float, default=45.0, help="Readiness timeout in seconds (max 180)")
     parser.add_argument("--max-pages", type=int, default=5, help="Maximum same-origin pages to inspect (1-10)")
+    parser.add_argument("--planner", choices=("rule", "ollama"), default="rule", help="Navigation planner; Ollama uses a local model only")
+    parser.add_argument("--model", default="qwen2.5:3b", help="Local Ollama model name when --planner ollama is selected")
     return parser
 
 
@@ -76,6 +78,7 @@ def main() -> int:
         return 1
 
     from bugscout.agent import explore_local_site
+    from bugscout.agent.planner import OllamaPlanner
     from bugscout.environment import EnvironmentRunner
     from bugscout.reporting import write_report
 
@@ -90,7 +93,8 @@ def main() -> int:
         if not runner.wait_until_ready(app, timeout=args.startup_timeout):
             print("Application did not become ready. Check:", log_path, file=sys.stderr)
             return 3
-        exploration = explore_local_site(app.base_url, output, max_pages=args.max_pages)
+        planner = OllamaPlanner(args.model) if args.planner == "ollama" else None
+        exploration = explore_local_site(app.base_url, output, max_pages=args.max_pages, planner=planner)
         findings = exploration["findings"]
         observations = [item["observation"] for item in exploration["pages"]]
         summary = {
@@ -98,6 +102,7 @@ def main() -> int:
             "title": exploration["pages"][0]["title"] if exploration["pages"] else "",
             "pages_visited": exploration["pages_visited"],
             "pages": exploration["pages"],
+            "decisions": exploration["decisions"],
             "console_errors": [error for item in observations for error in item["console_errors"]],
             "page_errors": [error for item in observations for error in item["page_errors"]],
             "failed_requests": [error for item in observations for error in item["failed_requests"]],
@@ -105,6 +110,8 @@ def main() -> int:
         report_json, report_markdown = write_report(summary, findings, output)
         print(f"Start URL: {app.base_url}")
         print(f"Pages explored: {exploration['pages_visited']} / {exploration['page_budget']}")
+        print(f"Planner: {args.planner}")
+        print(f"Navigation decisions: {len(exploration['decisions'])}")
         print(f"Page titles: {', '.join(item['title'] or '(none)' for item in exploration['pages'])}")
         print(f"Console errors: {len(summary['console_errors'])}; page errors: {len(summary['page_errors'])}; failed requests: {len(summary['failed_requests'])}")
         print(f"Deterministic findings: {len(findings)}")
