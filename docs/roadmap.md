@@ -22,12 +22,15 @@
 ## Phase 2 — The Brain: Constrained Autonomous Exploration
 
 - [x] Typed page observations and bounded same-origin link exploration (rule-based first planner).
-- [ ] Typed model decision and browser action contracts.
+- [x] Typed model decision and browser action contracts.
+- [x] Local Ollama planner adapter with strict JSON output.
 - [ ] Allowlisted actions: inspect, click safe internal link, open menu, select non-destructive control, scroll.
 - [ ] Configurable local model adapter and structured planner output.
 - [ ] Observe → Analyze → Plan → Act → Verify loop.
-- [ ] Policy checks before every action; strict step and time budgets.
-- [ ] Every action followed by a fresh observation.
+- [x] Deterministic policy validates every navigation against observed links, exact origin, depth and page budgets.
+- [ ] Add explicit action/time budgets and robust model retry policy.
+- [x] Every accepted navigation is followed by a fresh page observation.
+- [ ] Add interactive menu, safe control and scroll action adapters.
 
 **Acceptance:** the planner can choose only permitted actions, invalid plans are rejected, and the agent stops safely when uncertain or out of budget.
 
