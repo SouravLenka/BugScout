@@ -18,6 +18,8 @@ BugScout inspects developer-selected local web projects, proposes a startup comm
 - Managed child process with captured output and bounded local readiness polling.
 - Local-only browser navigation using Playwright Chromium.
 - Bounded autonomous crawling of same-origin links (default 5 pages, maximum 10); external hosts and other local ports are excluded.
+- Pluggable navigation planner: deterministic rule-based by default or a local Ollama model with strict JSON action contracts.
+- Every model-proposed navigation is checked against observed links and deterministic origin, repeat-visit, depth and page-budget policy.
 - Initial page title, visible text, links, buttons, forms, viewport dimensions and horizontal-overflow observation.
 - Browser console errors, uncaught page exceptions and failed-request collection.
 - Screenshot and JSON evidence output.
@@ -57,6 +59,9 @@ Choose a URL matching the startup command's configured port. BugScout will show 
 
 ```powershell
 bugscout "C:/path/to/your/project" --launch --url http://127.0.0.1:5173 --max-pages 5
+
+# Optional: use an Ollama model already running locally
+bugscout "C:/path/to/your/project" --launch --url http://127.0.0.1:5173 --planner ollama --model qwen2.5:3b
 ```
 
 A seeded test site is included at `tests/fixtures/buggy_web_app`. You can use it to exercise the workflow without installing a web framework:
@@ -89,7 +94,7 @@ If the application does not become ready, inspect its log. BugScout does not ins
 
 See [architecture](docs/architecture.md), [roadmap](docs/roadmap.md), [safety model](docs/safety-model.md), and [architecture decisions](docs/decisions/0001-initial-architecture.md).
 
-The next milestones are bounded interactive exploration, state memory, deterministic finding validation, deduplication and developer-friendly reports. Model-driven planning will be introduced only after the browser action policy and evidence contracts are tested.
+The next milestones are bounded interactive exploration, state memory, deterministic finding validation, deduplication and developer-friendly reports. The optional Ollama planner uses local inference only; its output is treated as an untrusted proposal and cannot bypass the deterministic policy.
 
 ## Tests
 
