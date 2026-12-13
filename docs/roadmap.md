@@ -29,8 +29,10 @@
 - [ ] Observe → Analyze → Plan → Act → Verify loop.
 - [x] Deterministic policy validates every navigation against observed links, exact origin, depth and page budgets.
 - [ ] Add explicit action/time budgets and robust model retry policy.
+- [x] Browser distinguishes policy-blocked external requests from genuine failed requests.
 - [x] Every accepted navigation is followed by a fresh page observation.
 - [ ] Add interactive menu, safe control and scroll action adapters.
+- [x] Local model output is treated as untrusted; external redirects from local planner endpoint are blocked.
 
 **Acceptance:** the planner can choose only permitted actions, invalid plans are rejected, and the agent stops safely when uncertain or out of budget.
 
