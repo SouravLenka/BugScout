@@ -102,6 +102,12 @@ def main() -> int:
     if not 1 <= args.max_pages <= 10:
         print("BugScout: --max-pages must be between 1 and 10.", file=sys.stderr)
         return 2
+    if not 1 <= args.max_actions <= 100:
+        print("BugScout: --max-actions must be between 1 and 100.", file=sys.stderr)
+        return 2
+    if not 1 <= args.max_seconds <= 900:
+        print("BugScout: --max-seconds must be between 1 and 900.", file=sys.stderr)
+        return 2
     if not manifest.startup_proposals or not 0 <= args.proposal_index < len(manifest.startup_proposals):
         print("BugScout: selected startup proposal does not exist.", file=sys.stderr)
         return 2
