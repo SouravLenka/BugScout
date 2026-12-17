@@ -137,3 +137,46 @@ def test_form_extraction_excludes_submit_buttons_from_fields(tmp_path):
         "input",
     ]
     assert all(field["tag"] != "button" for field in result["forms"][0]["fields"])
+
+
+def test_prefers_static_route_over_dynamic_route():
+    routes = [
+        {"path": "/users/:userId", "source": "src/dynamic.tsx", "line": 3, "kind": "route-config"},
+        {"path": "/users/settings", "source": "src/settings.tsx", "line": 8, "kind": "route-config"},
+    ]
+
+    match = correlate_runtime_url("http://127.0.0.1:5173/users/settings", routes)
+
+    assert match["source"] == "src/settings.tsx"
+
+
+def test_matches_next_catch_all_route():
+    routes = [
+        {"path": "/docs/[...slug]", "source": "app/docs/[...slug]/page.tsx", "line": 1, "kind": "next-app-router"}
+    ]
+
+    match = correlate_runtime_url("http://127.0.0.1:5173/docs/guides/setup/windows", routes)
+
+    assert match["source"] == "app/docs/[...slug]/page.tsx"
+
+
+def test_extracts_laravel_route_and_does_not_read_secret_named_source(tmp_path):
+    source = tmp_path / "routes.php"
+    source.write_text("Route::get('/api/products/{product}', [ProductController::class, 'show']);", encoding="utf-8")
+    secret = tmp_path / "credentials.ts"
+    secret.write_text("fetch('/api/should-not-be-read');", encoding="utf-8")
+
+    result = extract_project_map(tmp_path, [source, secret])
+
+    assert any(route["path"] == "/api/products/{product}" and route["kind"] == "laravel" for route in result["routes"])
+    assert all(item["source"] != "credentials.ts" for item in result["api_endpoints"])
+
+
+def test_source_map_bounds_form_method_and_rejects_malformed_runtime_url(tmp_path):
+    source = tmp_path / "form.html"
+    source.write_text('<form method="' + ("x" * 1000) + '"><input name="email"></form>', encoding="utf-8")
+
+    result = extract_project_map(tmp_path, [source])
+
+    assert len(result["forms"][0]["method"]) == 12
+    assert correlate_runtime_url("http://[invalid", [{"path": "/"}]) is None
