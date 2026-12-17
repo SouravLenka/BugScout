@@ -32,7 +32,6 @@ class ExplorationMemory:
     def fingerprint(observation: dict) -> str:
         page = observation.get("page", {})
         payload = {
-            "url": _safe_url(str(observation.get("url", ""))),
             "title": _stable_text(observation.get("title", "")),
             "text": _stable_text(page.get("text", "")),
             "links": sorted(
