@@ -60,7 +60,7 @@ def sanitize_payload(value: Any, key: str = "", depth: int = 0) -> Any:
         return [sanitize_payload(item, key, depth + 1) for item in list(value)[:100]]
     if isinstance(value, str):
         if key.casefold() in {"url", "href", "src", "action", "target"}:
-            return safe_url(value) or sanitize_text(value)
+            return safe_url(value) or "[REDACTED_URL]"
         return sanitize_text(value)
     if value is None or isinstance(value, (bool, int, float)):
         return value
