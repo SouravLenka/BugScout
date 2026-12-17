@@ -76,12 +76,18 @@
 
 ## Phase 5 — Finding Validation and Reporting
 
-- [ ] Normalized finding schema, severity and confidence.
-- [ ] Deterministic console, network, broken-link and layout checks.
-- [ ] Candidate validation and duplicate grouping.
-- [x] Initial JSON and Markdown reports with evidence-backed deterministic observations.
-- [ ] Full reproduction sequences and HTML report.
-- [ ] Evidence attachments and finding-to-evidence links.
+**Status:** Initial normalized finding pipeline and sanitized multi-format reporting implemented; reproduction-based confirmation and richer evidence capture remain.
+
+- [x] Normalized finding schema, severity and confidence.
+- [x] Deterministic console, network, broken-link (via inspected HTTP responses) and layout checks.
+- [x] Candidate structure validation, duplicate grouping and stable finding IDs.
+- [x] JSON and Markdown reports with evidence-backed observations.
+- [x] Standalone HTML report with finding details and screenshot links.
+- [x] Redact credentials, bearer tokens, URL query values and fragments from persisted report evidence.
+- [ ] Full reproduction sequences and explicit reproduction status after safe replay.
+- [ ] Evidence attachments and finding-to-evidence links for DOM elements and source locations.
+
+**Acceptance:** every reported item has a normalized schema, local URL, bounded evidence, stable identity and an explicit unverified status; duplicates are grouped and persisted evidence is sanitized.
 
 ## Phase 6 — Advanced QA
 
