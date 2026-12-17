@@ -18,11 +18,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("project", nargs="?", default=".", help="Path to the project directory")
     parser.add_argument("--json", action="store_true", help="Print the project manifest as JSON")
-    parser.add_argument(
-        "--launch",
-        action="store_true",
-        help="Request an approved local launch and read-only browser inspection",
-    )
+    parser.add_argument("--launch", action="store_true", help="Request an approved local launch and browser inspection")
     parser.add_argument("--url", help="Local application URL, for example http://127.0.0.1:5173")
     parser.add_argument("--proposal-index", type=int, default=0, help="Startup proposal to use (default: 0)")
     parser.add_argument("--output", default="bugscout-artifacts", help="Evidence output directory")
@@ -30,14 +26,24 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-pages", type=int, default=5, help="Maximum same-origin pages to inspect (1-10)")
     parser.add_argument("--max-actions", type=int, default=20, help="Maximum planner decisions (1-100)")
     parser.add_argument("--max-seconds", type=float, default=120.0, help="Maximum exploration duration in seconds")
-    parser.add_argument(
-        "--planner",
-        choices=("rule", "ollama"),
-        default="rule",
-        help="Navigation planner; Ollama uses a local model only",
-    )
+    parser.add_argument("--planner", choices=("rule", "ollama"), default="rule", help="Navigation planner; Ollama uses a local model only")
     parser.add_argument("--model", default="qwen2.5:3b", help="Local Ollama model name")
     return parser
+
+
+def _interactive_arguments() -> list[str] | None:
+    """Start a guided run when the command is invoked without arguments."""
+    print("\nBugScout — Local Web Application QA")
+    print("Run this command from the root of the project you want BugScout to inspect.")
+    try:
+        target_url = input("Application URL (for example http://127.0.0.1:5173): ").strip()
+    except (EOFError, KeyboardInterrupt):
+        print("\nStartup cancelled.")
+        return None
+    if not target_url:
+        print("No application URL supplied. Startup cancelled.")
+        return None
+    return [".", "--launch", "--url", target_url]
 
 
 def _approval_granted(response: str) -> bool:
@@ -69,8 +75,14 @@ def _print_findings(findings: list[dict[str, Any]], report_markdown: Path) -> No
     print("  Open the Markdown report for expected vs. actual behavior and evidence.")
 
 
-def main() -> int:
-    args = build_parser().parse_args()
+def main(argv: list[str] | None = None) -> int:
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    if not raw_args:
+        interactive = _interactive_arguments()
+        if interactive is None:
+            return 1
+        raw_args = interactive
+    args = build_parser().parse_args(raw_args)
     try:
         manifest = ProjectAnalyzer().inspect(Path(args.project))
     except (OSError, ValueError) as exc:
@@ -112,11 +124,20 @@ def main() -> int:
         print("BugScout: selected startup proposal does not exist.", file=sys.stderr)
         return 2
 
+    from bugscout.environment import EnvironmentRunner
+
+    runner = EnvironmentRunner()
+    try:
+        target_url = runner.validate_local_url(args.url)
+    except ValueError as exc:
+        print(f"BugScout: {exc}", file=sys.stderr)
+        return 2
+
     proposal = manifest.startup_proposals[args.proposal_index]
     print("\nBugScout is about to execute this project command:")
     print(f"  command: {' '.join(proposal.command)}")
     print(f"  working directory: {proposal.working_directory}")
-    print(f"  target: {args.url}")
+    print(f"  target: {target_url}")
     print("Project startup scripts can execute arbitrary code.")
     try:
         approval = input("Type YES to approve this exact launch: ")
@@ -129,20 +150,15 @@ def main() -> int:
 
     from bugscout.agent import explore_local_site
     from bugscout.agent.planner import OllamaPlanner
-    from bugscout.environment import EnvironmentRunner
     from bugscout.reporting import write_report
 
-    runner = EnvironmentRunner()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     output = Path(args.output).expanduser().resolve() / stamp
     app = None
     try:
         log_path = output / "application.log"
-        app = runner.start(proposal, proposal.command, args.url, log_path)
-        print(
-            f"Started process PID {app.process.pid}; waiting up to "
-            f"{args.startup_timeout:g}s for {app.base_url}"
-        )
+        app = runner.start(proposal, proposal.command, target_url, log_path)
+        print(f"Started process PID {app.process.pid}; waiting up to {args.startup_timeout:g}s for {app.base_url}")
         if not runner.wait_until_ready(app, timeout=args.startup_timeout):
             print(f"Application did not become ready. Check: {log_path}", file=sys.stderr)
             return 3
@@ -163,19 +179,18 @@ def main() -> int:
             "pages_visited": exploration["pages_visited"],
             "pages": exploration["pages"],
             "decisions": exploration["decisions"],
-            "console_errors": [
-                error for item in observations for error in item["console_errors"]
-            ],
-            "page_errors": [
-                error for item in observations for error in item["page_errors"]
-            ],
-            "failed_requests": [
-                error for item in observations for error in item["failed_requests"]
-            ],
+            "memory_file": exploration["memory_file"],
+            "memory": {
+                "visited_url_count": len(exploration["memory"]["visited_urls"]),
+                "unique_state_count": len(exploration["memory"]["state_fingerprints"]),
+                "explored_element_count": exploration["memory"]["explored_element_count"],
+                "action_history_count": len(exploration["memory"]["action_history"]),
+            },
+            "console_errors": [error for item in observations for error in item["console_errors"]],
+            "page_errors": [error for item in observations for error in item["page_errors"]],
+            "failed_requests": [error for item in observations for error in item["failed_requests"]],
             "blocked_external_requests": [
-                error
-                for item in observations
-                for error in item.get("blocked_external_requests", [])
+                error for item in observations for error in item.get("blocked_external_requests", [])
             ],
         }
         report_json, report_markdown = write_report(summary, findings, output)
@@ -184,6 +199,12 @@ def main() -> int:
         print(f"Planner: {args.planner}")
         print(f"Navigation decisions: {exploration['action_count']} / {exploration['action_budget']}")
         print(f"Exploration time: {exploration['elapsed_seconds']}s / {exploration['time_budget_seconds']}s (stop reason: {exploration['stop_reason']})")
+        print(
+            "Memory: "
+            f"{summary['memory']['visited_url_count']} URLs, "
+            f"{summary['memory']['unique_state_count']} states, "
+            f"{summary['memory']['explored_element_count']} elements"
+        )
         print(f"Page titles: {', '.join(item['title'] or '(none)' for item in exploration['pages'])}")
         print(
             f"Browser signals: {len(summary['console_errors'])} console errors; "
@@ -194,6 +215,7 @@ def main() -> int:
         _print_findings(findings, report_markdown)
         print(f"Evidence directory: {output}")
         print("Application log:    " + str(log_path))
+        print(f"Exploration memory: {exploration['memory_file']}")
         return 0
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"BugScout: {exc}", file=sys.stderr)
