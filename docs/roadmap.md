@@ -56,7 +56,7 @@
 
 ## Phase 4 — Source-Aware Project Understanding
 
-**Status:** Initial bounded source map implemented; framework-specific coverage and deeper correlation remain.
+**Status:** Source-map extraction and route correlation hardened; broader adapters and import-graph analysis remain.
 
 - [x] Bounded source inspection with file-count and byte limits.
 - [x] Extract route hints from React Router-style declarations, route config, Flask/FastAPI decorators and Django URL declarations.
@@ -67,9 +67,9 @@
 - [x] Correlate observed browser URLs with static and dynamic source routes.
 - [x] Include source map and browser-to-source references in JSON and Markdown reports.
 - [x] Keep source snippets and literal values out of the project manifest and report.
-- [ ] Add dedicated framework adapters and route extraction for Angular, PHP and additional Python patterns.
+- [x] Add Laravel route extraction and Angular-style route-config path hints; recognize common dynamic route parameter syntaxes.
 - [ ] Improve component-to-route dependency mapping and import graph resolution.
-- [ ] Add comprehensive secret-canary and redaction tests across every supported source type.
+- [x] Add secret-canary tests and exclude sensitive/credential-named source files from source-map extraction.\n- [x] Bound form metadata values and reject malformed or non-local route candidates.
 - [ ] Add fixture repositories for React, Next.js, Vue, Flask and Django.
 
 **Acceptance:** project analysis produces a bounded source map without executing project code or retaining source snippets/secrets, and browser pages can be linked to likely route definitions with file and line references.
