@@ -21,28 +21,38 @@
 
 ## Phase 2 — The Brain: Constrained Autonomous Exploration
 
+**Status:** Bounded same-origin link exploration implemented; safe interactive actions and robust planner recovery remain.
+
 - [x] Typed page observations and bounded same-origin link exploration (rule-based first planner).
 - [x] Typed model decision and browser action contracts.
 - [x] Local Ollama planner adapter with strict JSON output.
 - [ ] Allowlisted actions: inspect, click safe internal link, open menu, select non-destructive control, scroll.
 - [ ] Configurable local model adapter and structured planner output.
-- [ ] Observe → Analyze → Plan → Act → Verify loop.
+- [ ] Observe → Analyze → Plan → Act → Verify loop for interactive actions.
 - [x] Deterministic policy validates every navigation against observed links, exact origin, depth and page budgets.
-- [x] Add explicit planner-decision and exploration-time budgets with stop reasons.\n- [ ] Add robust model retry policy.
+- [x] Explicit planner-decision and exploration-time budgets with stop reasons.
+- [ ] Robust model retry and fallback policy.
 - [x] Browser distinguishes policy-blocked external requests from genuine failed requests.
 - [x] Every accepted navigation is followed by a fresh page observation.
-- [ ] Add interactive menu, safe control and scroll action adapters.
+- [ ] Interactive menu, safe control and scroll action adapters.
 - [x] Local model output is treated as untrusted; external redirects from local planner endpoint are blocked.
 
 **Acceptance:** the planner can choose only permitted actions, invalid plans are rejected, and the agent stops safely when uncertain or out of budget.
 
 ## Phase 3 — Memory and Controlled Exploration
 
-- [ ] URL and page-state fingerprints.
-- [ ] Visited pages, explored elements and action history.
-- [ ] Loop prevention, deduplication and navigation depth limits.
+**Status:** Initial per-run state memory and deduplication implemented; risk-aware pause gates remain.
+
+- [x] Page-state fingerprints based on normalized visible content and observed controls.
+- [x] Per-run visited URLs, explored element keys and action history.
+- [x] Duplicate-state detection and loop prevention.
+- [x] Navigation depth limits.
 - [ ] Synthetic form values with submission disabled by default.
 - [ ] Pause on authentication, external navigation and risky actions.
+- [ ] Persist and resume sessions across separate runs with explicit user control.
+- [x] Redact query values and fragments from persisted memory URLs.
+
+**Acceptance:** equivalent states are not repeatedly explored, the run has an auditable action history, and authentication or risky operations cannot be crossed without an explicit safe pause/approval design.
 
 ## Phase 4 — Source-Aware Project Understanding
 

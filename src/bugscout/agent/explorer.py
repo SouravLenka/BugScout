@@ -1,4 +1,4 @@
-"""Bounded exploration orchestrated through planner and deterministic policy."""
+"""Bounded exploration orchestrated through planner, policy and run memory."""
 from __future__ import annotations
 
 import time
@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import urldefrag, urlparse
 
 from bugscout.agent.contracts import CandidateLink
+from bugscout.agent.memory import ExplorationMemory
 from bugscout.agent.planner import RuleBasedPlanner
 from bugscout.agent.policy import ActionPolicy
 from bugscout.browser import BrowserController
@@ -30,7 +31,7 @@ def explore_local_site(
     max_actions: int = 20,
     max_seconds: float = 120.0,
 ) -> dict:
-    """Explore observed same-origin links under page, action, depth and time budgets."""
+    """Explore observed same-origin links with URL/state deduplication and bounded history."""
     if not 1 <= max_pages <= 10:
         raise ValueError("max_pages must be between 1 and 10.")
     if not 1 <= max_actions <= 100:
@@ -58,6 +59,7 @@ def explore_local_site(
     pages: list[dict] = []
     findings: dict[str, dict] = {}
     decisions: list[dict] = []
+    memory = ExplorationMemory()
     started = time.monotonic()
     stop_reason = "queue_exhausted"
     root = Path(output_dir)
@@ -78,6 +80,7 @@ def explore_local_site(
         page_index = len(pages) + 1
         page_dir = root / f"page-{page_index:02d}"
         observation = BrowserController().inspect(url, page_dir)
+        state = memory.record_page(observation)
         page_findings = detect_findings(observation)
         for finding in page_findings:
             findings.setdefault(finding["id"], finding)
@@ -86,11 +89,25 @@ def explore_local_site(
             "url": observation["url"],
             "title": observation["title"],
             "depth": depth,
+            "state_fingerprint": state["fingerprint"],
+            "duplicate_state": state["duplicate_state"],
             "screenshot": f"page-{page_index:02d}/{observation['screenshot']}",
             "observation": observation,
             "finding_ids": [item["id"] for item in page_findings],
         }
         pages.append(page_record)
+
+        # A repeated visual/structural state is recorded as evidence, but not expanded again.
+        if state["duplicate_state"]:
+            decision = {
+                "page": observation["url"],
+                "action": "skip_duplicate_state",
+                "policy": "allowed",
+                "reason": "Equivalent page state already observed in this run.",
+            }
+            decisions.append(decision)
+            memory.record_action(decision)
+            continue
 
         links: list[CandidateLink] = []
         for index, item in enumerate(observation.get("page", {}).get("links", [])[:150]):
@@ -123,30 +140,39 @@ def explore_local_site(
                 "reason": action.reason,
             }
             if action.action == "stop":
-                decisions.append({**decision, "policy": "allowed_stop"})
+                recorded = {**decision, "policy": "allowed_stop"}
+                decisions.append(recorded)
+                memory.record_action(recorded)
                 stop_reason = "planner_stopped"
                 break
 
             selected = policy.authorize(action, links, visited, queued, depth, len(pages))
             if selected is None:
-                decisions.append({**decision, "policy": "allowed_stop"})
+                recorded = {**decision, "policy": "allowed_stop"}
+                decisions.append(recorded)
+                memory.record_action(recorded)
                 stop_reason = "planner_stopped"
                 break
             queued.add(selected.href)
             queue.append((selected.href, depth + 1))
-            decisions.append({**decision, "target": selected.href, "policy": "allowed"})
+            recorded = {**decision, "target": selected.href, "policy": "allowed"}
+            decisions.append(recorded)
+            memory.record_action(recorded)
         except (ValueError, RuntimeError) as exc:
-            decisions.append({
+            rejected = {
                 "page": observation["url"],
                 "policy": "rejected",
                 "reason": str(exc)[:300],
-            })
+            }
+            decisions.append(rejected)
+            memory.record_action(rejected)
             stop_reason = "planner_or_policy_rejected"
             break
 
     if len(pages) >= max_pages and queue:
         stop_reason = "page_budget_exhausted"
     elapsed = round(time.monotonic() - started, 3)
+    memory_path = memory.save(root / "memory.json")
     return {
         "start_url": start_url,
         "pages_visited": len(pages),
@@ -156,6 +182,8 @@ def explore_local_site(
         "elapsed_seconds": elapsed,
         "time_budget_seconds": max_seconds,
         "stop_reason": stop_reason,
+        "memory_file": str(memory_path),
+        "memory": memory.to_dict(),
         "pages": pages,
         "findings": list(findings.values()),
         "visited_urls": sorted(visited),
