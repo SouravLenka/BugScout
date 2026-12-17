@@ -44,7 +44,7 @@ _COMPONENT_PATTERN = re.compile(
 
 
 def _line_number(text: str, offset: int) -> int:
-    return text.count("\\n", 0, offset) + 1
+    return text.count("\n", 0, offset) + 1
 
 
 def _is_sensitive_source(path: Path) -> bool:
@@ -72,7 +72,7 @@ def _clean_path(value: str) -> str | None:
         r"^[A-Za-z0-9_~.-]+(?:/|$)", path
     ):
         return None
-    if "\\\\" in path:
+    if "\\" in path:
         return None
     return path[:300]
 
@@ -126,7 +126,7 @@ def extract_project_map(root: Path, files: list[Path]) -> dict[str, list]:
         scanned += 1
         total_bytes += size
         try:
-            relative = str(path.relative_to(root)).replace("\\\\", "/")
+            relative = str(path.relative_to(root)).replace("\\", "/")
         except ValueError:
             continue
 
