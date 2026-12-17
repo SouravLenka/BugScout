@@ -1,0 +1,96 @@
+from pathlib import Path
+
+from bugscout.project_analyzer.source_map import correlate_runtime_url, extract_project_map
+
+
+def test_extracts_routes_forms_api_paths_and_component_hints(tmp_path):
+    app = tmp_path / "src"
+    app.mkdir()
+    source = app / "CheckoutPage.tsx"
+    source.write_text(
+        '''
+import React from "react";
+export function CheckoutPage() {
+  return (
+    <>
+      <Route path="/checkout/:orderId" element={<CheckoutPage />} />
+      <form action="/api/checkout" method="post">
+        <input name="email" type="email" required />
+        <input name="password" type="password" />
+      </form>
+    </>
+  );
+}
+const loadOrder = () => fetch("/api/orders?token=private");
+''',
+        encoding="utf-8",
+    )
+
+    result = extract_project_map(tmp_path, [source])
+
+    assert any(route["path"] == "/checkout/:orderId" for route in result["routes"])
+    assert result["forms"][0]["action"] == "/api/checkout"
+    assert result["forms"][0]["method"] == "post"
+    assert result["forms"][0]["fields"][0]["name"] == "email"
+    assert any(item["path"] == "/api/orders" for item in result["api_endpoints"])
+    assert any(item["name"] == "CheckoutPage" for item in result["components"])
+    assert "private" not in repr(result)
+
+
+def test_extracts_next_app_router_filesystem_routes(tmp_path):
+    route_file = tmp_path / "app" / "products" / "[productId]" / "page.tsx"
+    route_file.parent.mkdir(parents=True)
+    route_file.write_text("export default function ProductPage() { return null }", encoding="utf-8")
+
+    result = extract_project_map(tmp_path, [route_file])
+
+    assert result["routes"] == [{
+        "path": "/products/[productId]",
+        "source": "app/products/[productId]/page.tsx",
+        "line": 1,
+        "kind": "next-app-router",
+    }]
+
+
+def test_correlates_runtime_url_to_dynamic_source_route():
+    routes = [{
+        "path": "/orders/:orderId",
+        "source": "src/routes/orders.tsx",
+        "line": 12,
+        "kind": "react-router",
+    }]
+
+    match = correlate_runtime_url("http://127.0.0.1:5173/orders/123?tab=items", routes)
+
+    assert match == {
+        "route": "/orders/:orderId",
+        "source": "src/routes/orders.tsx",
+        "line": 12,
+        "kind": "react-router",
+    }
+
+
+def test_ignores_external_and_non_path_api_urls(tmp_path):
+    source = tmp_path / "api.ts"
+    source.write_text(
+        'fetch("https://example.com/api"); fetch("data:text/plain,hello");',
+        encoding="utf-8",
+    )
+
+    result = extract_project_map(tmp_path, [source])
+
+    assert result["api_endpoints"] == []
+
+
+def test_project_map_never_exposes_source_literals(tmp_path):
+    source = tmp_path / "src" / "api.ts"
+    source.parent.mkdir()
+    source.write_text(
+        'const privateValue = "SOURCE_SECRET"; fetch("/api/profile?token=SOURCE_SECRET");',
+        encoding="utf-8",
+    )
+
+    result = extract_project_map(tmp_path, [source])
+
+    assert "SOURCE_SECRET" not in repr(result)
+    assert result["api_endpoints"][0]["path"] == "/api/profile"
