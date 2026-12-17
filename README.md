@@ -102,7 +102,7 @@ Evidence is written under `bugscout-artifacts/<UTC timestamp>/`:
 - `page-*/page.png` — screenshots for inspected pages.
 - `page-*/observation.json` — page structure and browser telemetry.
 - `memory.json` — visited URLs, page-state fingerprints, explored element keys and action history.
-- `report.json` and `report.md` — findings, project source map and run summary.
+- `report.json`, `report.md` and `report.html` — normalized findings, project source map and run summary. Reports group duplicate candidates and redact URL query values, bearer tokens and sensitive evidence keys.
 
 If the application does not become ready, inspect its log. BugScout does not install dependencies automatically.
 
