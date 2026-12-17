@@ -33,6 +33,10 @@ class ProjectManifest:
     package_manager: str | None = None
     entry_points: list[str] = field(default_factory=list)
     route_hints: list[str] = field(default_factory=list)
+    routes: list[dict[str, Any]] = field(default_factory=list)
+    forms: list[dict[str, Any]] = field(default_factory=list)
+    api_endpoints: list[dict[str, Any]] = field(default_factory=list)
+    component_hints: list[dict[str, Any]] = field(default_factory=list)
     metadata_files: list[str] = field(default_factory=list)
     scanned_files: int = 0
     skipped_directories: list[str] = field(default_factory=list)

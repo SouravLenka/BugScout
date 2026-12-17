@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from bugscout.project_analyzer import ProjectAnalyzer
+from bugscout.project_analyzer import ProjectAnalyzer, correlate_runtime_url
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -97,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Project: {manifest.project_name}\nRoot: {manifest.root}")
     print(f"Type: {manifest.project_type}\nFrameworks: {', '.join(manifest.frameworks) or 'Not detected'}")
     print(f"Languages: {', '.join(manifest.languages) or 'Not detected'}")
+    print(f"Source map: {len(manifest.routes)} routes, {len(manifest.forms)} forms, {len(manifest.api_endpoints)} API paths, {len(manifest.component_hints)} component hints")
     print("\nStartup proposals (not executed):")
     for index, proposal in enumerate(manifest.startup_proposals):
         print(f"  [{index}] {' '.join(proposal.command)}")
@@ -173,8 +174,16 @@ def main(argv: list[str] | None = None) -> int:
         )
         findings = exploration["findings"]
         observations = [item["observation"] for item in exploration["pages"]]
+        for page in exploration["pages"]:
+            page["source_location"] = correlate_runtime_url(page["url"], manifest.routes)
         summary = {
             "url": app.base_url,
+            "project_map": {
+                "routes": manifest.routes,
+                "forms": manifest.forms,
+                "api_endpoints": manifest.api_endpoints,
+                "components": manifest.component_hints,
+            },
             "title": exploration["pages"][0]["title"] if exploration["pages"] else "",
             "pages_visited": exploration["pages_visited"],
             "pages": exploration["pages"],

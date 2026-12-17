@@ -45,3 +45,9 @@ def test_interactive_startup_prompts_for_application_url(monkeypatch):
 
     monkeypatch.setattr("builtins.input", lambda prompt: "http://127.0.0.1:5173")
     assert _interactive_arguments() == [".", "--launch", "--url", "http://127.0.0.1:5173"]
+
+
+def test_cli_imports_project_source_correlation():
+    from bugscout.project_analyzer import correlate_runtime_url
+
+    assert callable(correlate_runtime_url)

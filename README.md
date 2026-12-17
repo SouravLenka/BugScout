@@ -8,11 +8,11 @@ BugScout inspects developer-selected local web projects, proposes a startup comm
 
 ## Current status
 
-**Phase 1 foundation and the first Phase 2 exploration loop are implemented. Phase 3 state memory is in progress.** BugScout remains deliberately conservative: its current browser actions are limited to local same-origin navigation and observation.
+**Phase 1 foundation, bounded Phase 2 exploration, and the initial Phase 3/4 milestones are implemented on their development branches.** BugScout remains deliberately conservative: its current browser actions are limited to local same-origin navigation and observation.
 
 ## Current capabilities
 
-- Bounded project metadata scanning and conservative framework detection.
+- Bounded project metadata and source scanning with conservative framework detection.\n- Source map hints for routes, forms, API paths and components, with source file/line references.\n- Browser URL to source route correlation included in run evidence and reports.
 - Startup proposals for a limited set of common JavaScript and Python project layouts.
 - Exact command and working-directory display, followed by a typed approval gate.
 - Managed child process with captured output and bounded local readiness polling.
@@ -102,7 +102,7 @@ Evidence is written under `bugscout-artifacts/<UTC timestamp>/`:
 - `page-*/page.png` — screenshots for inspected pages.
 - `page-*/observation.json` — page structure and browser telemetry.
 - `memory.json` — visited URLs, page-state fingerprints, explored element keys and action history.
-- `report.json` and `report.md` — findings and run summary.
+- `report.json` and `report.md` — findings, project source map and run summary.
 
 If the application does not become ready, inspect its log. BugScout does not install dependencies automatically.
 

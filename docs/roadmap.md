@@ -56,10 +56,23 @@
 
 ## Phase 4 — Source-Aware Project Understanding
 
-- [ ] Framework adapters for route and component hints.
-- [ ] Form, API endpoint and navigation map extraction.
-- [ ] Source-to-browser page correlation.
-- [ ] Secret exclusion and redaction tests.
+**Status:** Source-map extraction and route correlation hardened; broader adapters and import-graph analysis remain.
+
+- [x] Bounded source inspection with file-count and byte limits.
+- [x] Extract route hints from React Router-style declarations, route config, Flask/FastAPI decorators and Django URL declarations.
+- [x] Infer Next.js App Router and Pages Router routes from file paths.
+- [x] Extract HTML form actions, methods and field metadata without retaining entered values.
+- [x] Extract relative API endpoint paths from common fetch/axios/requests patterns.
+- [x] Extract component name hints from JSX/TSX/Vue/Svelte source.
+- [x] Correlate observed browser URLs with static and dynamic source routes.
+- [x] Include source map and browser-to-source references in JSON and Markdown reports.
+- [x] Keep source snippets and literal values out of the project manifest and report.
+- [x] Add Laravel route extraction and Angular-style route-config path hints; recognize common dynamic route parameter syntaxes.
+- [ ] Improve component-to-route dependency mapping and import graph resolution.
+- [x] Add secret-canary tests and exclude sensitive/credential-named source files from source-map extraction.\n- [x] Bound form metadata values and reject malformed or non-local route candidates.
+- [ ] Add fixture repositories for React, Next.js, Vue, Flask and Django.
+
+**Acceptance:** project analysis produces a bounded source map without executing project code or retaining source snippets/secrets, and browser pages can be linked to likely route definitions with file and line references.
 
 ## Phase 5 — Finding Validation and Reporting
 

@@ -41,7 +41,7 @@ The diagram describes the target architecture. Phase 1 implements only the proje
 - Exclude generated and dependency directories such as `.git`, `node_modules`, virtual environments, caches and build output.
 - Detect supported project metadata and likely framework.
 - Identify entry points and candidate start scripts.
-- Build a compact project manifest; do not recursively load all source into an LLM.
+- Build a compact project manifest; do not recursively load all source into an LLM.\n- Extract bounded route, form, API-path and component hints from allowlisted source file types.\n- Persist only identifiers, route paths and source file/line references; never persist source snippets or literal values.\n- Correlate observed browser URLs to static/dynamic route patterns where possible.
 
 ### B. Environment preparation
 - Determine whether required runtimes appear to be installed.
@@ -100,7 +100,7 @@ An AI explanation is not proof. Reports must preserve the raw evidence behind ea
 
 | Module | Responsibility | Phase |
 |---|---|---|
-| `project_analyzer` | Scan project metadata, detect framework and extract project map | 1, 4 |
+| `project_analyzer` | Scan project metadata, detect framework, extract routes/forms/API/component hints and correlate browser URLs | 1, 4 |
 | `environment` | Runtime checks, approved startup, readiness polling and cleanup | 1 |
 | `browser` | Playwright lifecycle, navigation and safe interaction primitives | 1–3 |
 | `observability` | DOM/page snapshots, console, page errors, network telemetry, screenshots | 1 |
