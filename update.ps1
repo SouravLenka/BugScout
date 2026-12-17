@@ -19,6 +19,16 @@ $hashFile = Join-Path $repoRoot ".venv\.bugscout-deps.sha256"
 $currentHash = (Get-FileHash (Join-Path $repoRoot "pyproject.toml") -Algorithm SHA256).Hash
 $installedHash = if (Test-Path $hashFile) { (Get-Content $hashFile -Raw).Trim() } else { "" }
 
+if (-not $installedHash) {
+    # Adopt an already-working environment on the first updater run instead of reinstalling it.
+    & $venvPython -c "import bugscout, playwright, pytest, ruff" 2>$null
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "Existing BugScout environment detected; recording dependency state without reinstalling." -ForegroundColor Green
+        Set-Content -Path $hashFile -Value $currentHash -NoNewline
+        $installedHash = $currentHash
+    }
+}
+
 if ($currentHash -ne $installedHash) {
     Write-Host "Dependency configuration changed; syncing packages once..." -ForegroundColor Yellow
     & $venvPython -m pip install -e ".[dev,browser]"
