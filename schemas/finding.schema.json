@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bugscout.local/schemas/finding.schema.json",
+  "title": "BugScout Finding",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "category",
+    "title",
+    "severity",
+    "confidence",
+    "url",
+    "expected",
+    "actual",
+    "evidence",
+    "status",
+    "occurrence_count"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^BS-[A-F0-9]{12}$"
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240
+    },
+    "severity": {
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        "info"
+      ]
+    },
+    "confidence": {
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://(127\\.0\\.0\\.1|localhost|\\[::1\\])(?::[0-9]+)?/"
+    },
+    "expected": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "actual": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "evidence": {
+      "type": "object",
+      "minProperties": 1
+    },
+    "status": {
+      "const": "observed_not_manually_verified"
+    },
+    "occurrence_count": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}
