@@ -174,7 +174,7 @@ def extract_project_map(root: Path, files: list[Path]) -> dict[str, list]:
                     "type": field_attrs.get("type", "text")[:40].lower(),
                     "name": field_attrs.get("name", "")[:100],
                     "id": field_attrs.get("id", "")[:100],
-                    "required": bool(re.search(r"\\brequired\\b", field_match.group(2), re.IGNORECASE)),
+                    "required": bool(re.search(r"\brequired\b", field_match.group(2), re.IGNORECASE)),
                 })
             _add_unique(forms, {
                 "source": relative, "line": _line_number(text, form_match.start()),
