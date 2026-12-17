@@ -56,3 +56,8 @@ def test_sanitizes_sensitive_keys_and_url_values():
 
     assert result["authorization"] == "[REDACTED]"
     assert result["href"] == "http://127.0.0.1:8000/path"
+
+
+def test_rejects_non_loopback_finding_urls():
+    candidate = _candidate("https://example.com/login")
+    assert normalize_findings([candidate]) == []
