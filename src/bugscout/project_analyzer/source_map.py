@@ -26,9 +26,12 @@ _ATTR_PATTERN = re.compile(r"""([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 _INPUT_PATTERN = re.compile(r"""<(input|select|textarea|button)\b([^>]*)>""", re.IGNORECASE)
 _API_PATTERNS = (
     ("fetch", re.compile(r"""\bfetch\s*\(\s*["']([^"']+)["']""")),
+    ("fetch-template", re.compile(r"""\bfetch\s*\(\s*`([^`]+)`""")),
     ("axios", re.compile(r"""\baxios\.(?:get|post|put|patch|delete|request)\s*\(\s*["']([^"']+)["']""")),
     ("http-client", re.compile(r"""\b(?:url|endpoint)\s*:\s*["']([^"']+)["']""")),
     ("python-request", re.compile(r"""\brequests\.(?:get|post|put|patch|delete)\s*\(\s*["']([^"']+)["']""")),
+    ("server-route", re.compile(r"""\b(?:app|router|server)\.(?:get|post|put|patch|delete|options|all)\s*\(\s*["']([^"']+)["']""")),
+    ("pathname-match", re.compile(r"""\b(?:url\.)?pathname\s*(?:===|==)\s*["']([^"']+)["']""")),
 )
 _COMPONENT_PATTERN = re.compile(
     r"""(?:export\s+(?:default\s+)?(?:function|class)\s+|(?:function|class)\s+|(?:const|let)\s+)([A-Z][A-Za-z0-9_]*)"""
@@ -158,7 +161,8 @@ def extract_project_map(root: Path, files: list[Path]) -> dict[str, list]:
 
         for kind, pattern in _API_PATTERNS:
             for match in pattern.finditer(text):
-                endpoint = _clean_path(match.group(1))
+                raw_endpoint = re.sub(r"\$\{[^}]+\}", ":param", match.group(1))
+                endpoint = _clean_path(raw_endpoint)
                 if endpoint and endpoint.startswith("/"):
                     _add_unique(api_endpoints, {
                         "path": endpoint, "source": relative,
