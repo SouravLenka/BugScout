@@ -28,7 +28,7 @@
 - [ ] Configurable local model adapter and structured planner output.
 - [ ] Observe → Analyze → Plan → Act → Verify loop.
 - [x] Deterministic policy validates every navigation against observed links, exact origin, depth and page budgets.
-- [ ] Add explicit action/time budgets and robust model retry policy.
+- [x] Add explicit planner-decision and exploration-time budgets with stop reasons.\n- [ ] Add robust model retry policy.
 - [x] Browser distinguishes policy-blocked external requests from genuine failed requests.
 - [x] Every accepted navigation is followed by a fresh page observation.
 - [ ] Add interactive menu, safe control and scroll action adapters.
