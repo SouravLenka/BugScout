@@ -15,7 +15,7 @@ REQUIRED_FIELDS = {
 SENSITIVE_KEYS = {
     "authorization", "cookie", "password", "passwd", "secret",
     "token", "access_token", "refresh_token", "api_key", "apikey",
-    "client_secret", "credential", "credentials",
+    "client_secret", "clientsecret", "credential", "credentials", "set-cookie", "x-api-key",
 }
 _QUERY_SECRET = re.compile(
     r"(?i)([?&](?:token|access_token|refresh_token|api_key|apikey|key|password|secret|session|code)=)[^&#\s]+"
