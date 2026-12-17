@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from bugscout.project_analyzer.source_map import correlate_runtime_url, extract_project_map
 
 
