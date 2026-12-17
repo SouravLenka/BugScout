@@ -23,7 +23,7 @@ _ROUTE_PATTERNS = (
 )
 _FORM_PATTERN = re.compile(r"""<form\b([^>]*)>(.*?)</form\s*>""", re.IGNORECASE | re.DOTALL)
 _ATTR_PATTERN = re.compile(r"""([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
-_INPUT_PATTERN = re.compile(r"""<(input|select|textarea|button)\b([^>]*)>""", re.IGNORECASE)
+_INPUT_PATTERN = re.compile(r"""<(input|select|textarea)\b([^>]*)>""", re.IGNORECASE)
 _API_PATTERNS = (
     ("fetch", re.compile(r"""\bfetch\s*\(\s*["']([^"']+)["']""")),
     ("fetch-template", re.compile(r"""\bfetch\s*\(\s*`([^`]+)`""")),
