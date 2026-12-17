@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from bugscout.cli import _approval_granted, _print_findings
 
 
