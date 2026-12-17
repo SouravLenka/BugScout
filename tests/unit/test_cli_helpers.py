@@ -38,3 +38,10 @@ def test_cli_explains_when_no_findings_were_detected(tmp_path, capsys):
 
     assert "No deterministic findings were detected." in output
     assert "does not prove the application is defect-free" in output
+
+
+def test_interactive_startup_prompts_for_application_url(monkeypatch):
+    from bugscout.cli import _interactive_arguments
+
+    monkeypatch.setattr("builtins.input", lambda prompt: "http://127.0.0.1:5173")
+    assert _interactive_arguments() == [".", "--launch", "--url", "http://127.0.0.1:5173"]
