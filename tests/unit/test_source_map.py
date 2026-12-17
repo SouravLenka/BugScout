@@ -93,3 +93,25 @@ def test_project_map_never_exposes_source_literals(tmp_path):
 
     assert "SOURCE_SECRET" not in repr(result)
     assert result["api_endpoints"][0]["path"] == "/api/profile"
+
+
+
+def test_extracts_dynamic_fetch_and_local_server_api_routes(tmp_path):
+    source = tmp_path / "vite.config.js"
+    source.write_text(
+        """
+fetch(`/api/users/${userId}?include=private`);
+if (url.pathname === "/api/health" && request.method === "GET") {}
+app.post("/api/login", handler);
+""",
+        encoding="utf-8",
+    )
+
+    result = extract_project_map(tmp_path, [source])
+
+    endpoints = {(item["path"], item["kind"]) for item in result["api_endpoints"]}
+    assert ("/api/users/:param", "fetch-template") in endpoints
+    assert ("/api/health", "pathname-match") in endpoints
+    assert ("/api/login", "server-route") in endpoints
+    assert "private" not in repr(result)
+    assert "userId" not in repr(result)
