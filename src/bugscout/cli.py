@@ -6,23 +6,65 @@ import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from bugscout.project_analyzer import ProjectAnalyzer
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="bugscout", description="Analyze and safely inspect a local web project.")
+    parser = argparse.ArgumentParser(
+        prog="bugscout",
+        description="Analyze and safely inspect a local web project.",
+    )
     parser.add_argument("project", nargs="?", default=".", help="Path to the project directory")
     parser.add_argument("--json", action="store_true", help="Print the project manifest as JSON")
-    parser.add_argument("--launch", action="store_true", help="Request an approved local launch and read-only browser inspection")
+    parser.add_argument(
+        "--launch",
+        action="store_true",
+        help="Request an approved local launch and read-only browser inspection",
+    )
     parser.add_argument("--url", help="Local application URL, for example http://127.0.0.1:5173")
     parser.add_argument("--proposal-index", type=int, default=0, help="Startup proposal to use (default: 0)")
-    parser.add_argument("--output", default="bugscout-artifacts", help="Evidence output directory (default: ./bugscout-artifacts)")
+    parser.add_argument("--output", default="bugscout-artifacts", help="Evidence output directory")
     parser.add_argument("--startup-timeout", type=float, default=45.0, help="Readiness timeout in seconds (max 180)")
     parser.add_argument("--max-pages", type=int, default=5, help="Maximum same-origin pages to inspect (1-10)")
-    parser.add_argument("--planner", choices=("rule", "ollama"), default="rule", help="Navigation planner; Ollama uses a local model only")
-    parser.add_argument("--model", default="qwen2.5:3b", help="Local Ollama model name when --planner ollama is selected")
+    parser.add_argument(
+        "--planner",
+        choices=("rule", "ollama"),
+        default="rule",
+        help="Navigation planner; Ollama uses a local model only",
+    )
+    parser.add_argument("--model", default="qwen2.5:3b", help="Local Ollama model name")
     return parser
+
+
+def _approval_granted(response: str) -> bool:
+    """Accept the approval token without making letter casing significant."""
+    return response.strip().casefold() == "yes"
+
+
+def _print_findings(findings: list[dict[str, Any]], report_markdown: Path) -> None:
+    """Print a concise, point-wise triage summary with a route to full evidence."""
+    print("\nBasic findings")
+    print("-" * 60)
+    if not findings:
+        print("  No deterministic findings were detected.")
+        print("  This does not prove the application is defect-free.")
+    else:
+        for index, finding in enumerate(findings, start=1):
+            severity = str(finding.get("severity", "unknown")).upper()
+            title = finding.get("title", "Untitled finding")
+            finding_id = finding.get("id", "unknown")
+            confidence = finding.get("confidence", "unknown")
+            category = finding.get("category", "general")
+            url = finding.get("url", "URL not recorded")
+            print(f"  {index}. [{severity}] {title}")
+            print(f"     ID: {finding_id} | Category: {category} | Confidence: {confidence}")
+            print(f"     Page: {url}")
+    print("\nDetailed report")
+    print(f"  Markdown: {report_markdown}")
+    print(f"  JSON:     {report_markdown.with_suffix('.json')}")
+    print(f"  Open the Markdown report for expected vs. actual behavior and evidence.")
 
 
 def main() -> int:
@@ -69,11 +111,11 @@ def main() -> int:
     print(f"  target: {args.url}")
     print("Project startup scripts can execute arbitrary code.")
     try:
-        approval = input("Type YES to approve this exact launch: ").strip()
+        approval = input("Type YES to approve this exact launch: ")
     except (EOFError, KeyboardInterrupt):
         print("\nLaunch cancelled.")
         return 1
-    if approval != "YES":
+    if not _approval_granted(approval):
         print("Launch cancelled. No project command was executed.")
         return 1
 
@@ -89,12 +131,17 @@ def main() -> int:
     try:
         log_path = output / "application.log"
         app = runner.start(proposal, proposal.command, args.url, log_path)
-        print(f"Started process PID {app.process.pid}; waiting up to {args.startup_timeout:g}s for {app.base_url}")
+        print(
+            f"Started process PID {app.process.pid}; waiting up to "
+            f"{args.startup_timeout:g}s for {app.base_url}"
+        )
         if not runner.wait_until_ready(app, timeout=args.startup_timeout):
-            print("Application did not become ready. Check:", log_path, file=sys.stderr)
+            print(f"Application did not become ready. Check: {log_path}", file=sys.stderr)
             return 3
         planner = OllamaPlanner(args.model) if args.planner == "ollama" else None
-        exploration = explore_local_site(app.base_url, output, max_pages=args.max_pages, planner=planner)
+        exploration = explore_local_site(
+            app.base_url, output, max_pages=args.max_pages, planner=planner
+        )
         findings = exploration["findings"]
         observations = [item["observation"] for item in exploration["pages"]]
         summary = {
@@ -103,21 +150,36 @@ def main() -> int:
             "pages_visited": exploration["pages_visited"],
             "pages": exploration["pages"],
             "decisions": exploration["decisions"],
-            "console_errors": [error for item in observations for error in item["console_errors"]],
-            "page_errors": [error for item in observations for error in item["page_errors"]],
-            "failed_requests": [error for item in observations for error in item["failed_requests"]],
-            "blocked_external_requests": [error for item in observations for error in item.get("blocked_external_requests", [])],
+            "console_errors": [
+                error for item in observations for error in item["console_errors"]
+            ],
+            "page_errors": [
+                error for item in observations for error in item["page_errors"]
+            ],
+            "failed_requests": [
+                error for item in observations for error in item["failed_requests"]
+            ],
+            "blocked_external_requests": [
+                error
+                for item in observations
+                for error in item.get("blocked_external_requests", [])
+            ],
         }
         report_json, report_markdown = write_report(summary, findings, output)
-        print(f"Start URL: {app.base_url}")
+        print(f"\nStart URL: {app.base_url}")
         print(f"Pages explored: {exploration['pages_visited']} / {exploration['page_budget']}")
         print(f"Planner: {args.planner}")
         print(f"Navigation decisions: {len(exploration['decisions'])}")
         print(f"Page titles: {', '.join(item['title'] or '(none)' for item in exploration['pages'])}")
-        print(f"Console errors: {len(summary['console_errors'])}; page errors: {len(summary['page_errors'])}; failed requests: {len(summary['failed_requests'])}")
+        print(
+            f"Browser signals: {len(summary['console_errors'])} console errors; "
+            f"{len(summary['page_errors'])} page exceptions; "
+            f"{len(summary['failed_requests'])} failed requests"
+        )
         print(f"Deterministic findings: {len(findings)}")
-        print(f"Reports: {report_json} and {report_markdown}")
-        print(f"Evidence: {output}")
+        _print_findings(findings, report_markdown)
+        print(f"Evidence directory: {output}")
+        print("Application log:    " + str(log_path))
         return 0
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"BugScout: {exc}", file=sys.stderr)
