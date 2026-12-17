@@ -1,0 +1,34 @@
+# BugScout one-command updater for Windows PowerShell.
+# Uses the existing editable install; package installation runs only when pyproject.toml changes.
+$ErrorActionPreference = "Stop"
+$repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+Set-Location $repoRoot
+
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw "Git update failed. Resolve your Git state before updating." }
+
+$venvPython = Join-Path $repoRoot ".venv\Scripts\python.exe"
+if (-not (Test-Path $venvPython)) {
+    Write-Host "Creating BugScout virtual environment..." -ForegroundColor Cyan
+    python -m venv .venv
+    if ($LASTEXITCODE -ne 0) { throw "Could not create .venv." }
+    $venvPython = Join-Path $repoRoot ".venv\Scripts\python.exe"
+}
+
+$hashFile = Join-Path $repoRoot ".venv\.bugscout-deps.sha256"
+$currentHash = (Get-FileHash (Join-Path $repoRoot "pyproject.toml") -Algorithm SHA256).Hash
+$installedHash = if (Test-Path $hashFile) { (Get-Content $hashFile -Raw).Trim() } else { "" }
+
+if ($currentHash -ne $installedHash) {
+    Write-Host "Dependency configuration changed; syncing packages once..." -ForegroundColor Yellow
+    & $venvPython -m pip install -e ".[dev,browser]"
+    if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed." }
+    & $venvPython -m playwright install chromium
+    if ($LASTEXITCODE -ne 0) { throw "Playwright Chromium installation failed." }
+    Set-Content -Path $hashFile -Value $currentHash -NoNewline
+} else {
+    Write-Host "Dependencies are already synchronized; skipping pip install." -ForegroundColor Green
+}
+
+Write-Host "BugScout is up to date." -ForegroundColor Green
+Write-Host "Run: .\.venv\Scripts\bugscout.exe --help"
