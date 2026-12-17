@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from bugscout.project_analyzer import ProjectAnalyzer, correlate_runtime_url
+from bugscout.findings import normalize_findings
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -172,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
             max_actions=args.max_actions,
             max_seconds=args.max_seconds,
         )
-        findings = exploration["findings"]
+        findings = normalize_findings(exploration["findings"])
         observations = [item["observation"] for item in exploration["pages"]]
         for page in exploration["pages"]:
             page["source_location"] = correlate_runtime_url(page["url"], manifest.routes)
@@ -220,7 +221,8 @@ def main(argv: list[str] | None = None) -> int:
             f"{len(summary['page_errors'])} page exceptions; "
             f"{len(summary['failed_requests'])} failed requests"
         )
-        print(f"Deterministic findings: {len(findings)}")
+        print(f"Validated finding records: {len(findings)}")
+        print(f"HTML report: {report_json.with_suffix('.html')}")
         _print_findings(findings, report_markdown)
         print(f"Evidence directory: {output}")
         print("Application log:    " + str(log_path))
