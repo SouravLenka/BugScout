@@ -30,6 +30,7 @@ const loadOrder = () => fetch("/api/orders?token=private");
     assert result["forms"][0]["action"] == "/api/checkout"
     assert result["forms"][0]["method"] == "post"
     assert result["forms"][0]["fields"][0]["name"] == "email"
+    assert result["forms"][0]["fields"][0]["required"] is True
     assert any(item["path"] == "/api/orders" for item in result["api_endpoints"])
     assert any(item["name"] == "CheckoutPage" for item in result["components"])
     assert "private" not in repr(result)
