@@ -18,7 +18,7 @@ SENSITIVE_KEYS = {
     "client_secret", "clientsecret", "credential", "credentials", "set-cookie", "x-api-key",
 }
 _QUERY_SECRET = re.compile(
-    r"(?i)([?&](?:token|access_token|refresh_token|api_key|apikey|key|password|secret|session|code)=)[^&#\s]+"
+    r"(?i)([?&][a-z0-9_.-]+=)[^&#\s]+"
 )
 _BEARER = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+")
 
@@ -27,7 +27,12 @@ def safe_url(value: str) -> str:
     """Remove query strings and fragments so reports never retain URL credentials."""
     try:
         parts = urlsplit(value)
-        if not parts.scheme or not parts.hostname:
+        if (
+            parts.scheme not in {"http", "https"}
+            or parts.hostname not in {"127.0.0.1", "localhost", "::1"}
+            or parts.username is not None
+            or parts.password is not None
+        ):
             return ""
         return urlunsplit((parts.scheme, parts.netloc, parts.path or "/", "", ""))
     except ValueError:
