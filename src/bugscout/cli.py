@@ -64,7 +64,7 @@ def _print_findings(findings: list[dict[str, Any]], report_markdown: Path) -> No
     print("\nDetailed report")
     print(f"  Markdown: {report_markdown}")
     print(f"  JSON:     {report_markdown.with_suffix('.json')}")
-    print(f"  Open the Markdown report for expected vs. actual behavior and evidence.")
+    print("  Open the Markdown report for expected vs. actual behavior and evidence.")
 
 
 def main() -> int:
