@@ -28,6 +28,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", default="bugscout-artifacts", help="Evidence output directory")
     parser.add_argument("--startup-timeout", type=float, default=45.0, help="Readiness timeout in seconds (max 180)")
     parser.add_argument("--max-pages", type=int, default=5, help="Maximum same-origin pages to inspect (1-10)")
+    parser.add_argument("--max-actions", type=int, default=20, help="Maximum planner decisions (1-100)")
+    parser.add_argument("--max-seconds", type=float, default=120.0, help="Maximum exploration duration in seconds")
     parser.add_argument(
         "--planner",
         choices=("rule", "ollama"),
@@ -140,7 +142,12 @@ def main() -> int:
             return 3
         planner = OllamaPlanner(args.model) if args.planner == "ollama" else None
         exploration = explore_local_site(
-            app.base_url, output, max_pages=args.max_pages, planner=planner
+            app.base_url,
+            output,
+            max_pages=args.max_pages,
+            planner=planner,
+            max_actions=args.max_actions,
+            max_seconds=args.max_seconds,
         )
         findings = exploration["findings"]
         observations = [item["observation"] for item in exploration["pages"]]
@@ -169,7 +176,8 @@ def main() -> int:
         print(f"\nStart URL: {app.base_url}")
         print(f"Pages explored: {exploration['pages_visited']} / {exploration['page_budget']}")
         print(f"Planner: {args.planner}")
-        print(f"Navigation decisions: {len(exploration['decisions'])}")
+        print(f"Navigation decisions: {exploration['action_count']} / {exploration['action_budget']}")
+        print(f"Exploration time: {exploration['elapsed_seconds']}s / {exploration['time_budget_seconds']}s (stop reason: {exploration['stop_reason']})")
         print(f"Page titles: {', '.join(item['title'] or '(none)' for item in exploration['pages'])}")
         print(
             f"Browser signals: {len(summary['console_errors'])} console errors; "
