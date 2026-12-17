@@ -9,17 +9,22 @@ import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
-SOURCE_SUFFIXES = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".vue", ".svelte", ".html", ".htm", ".py", ".php"}
+SOURCE_SUFFIXES = {
+    ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".vue", ".svelte",
+    ".html", ".htm", ".py", ".php",
+}
 MAX_SOURCE_FILE_BYTES = 256_000
 MAX_TOTAL_SOURCE_BYTES = 4_000_000
 MAX_SOURCE_FILES = 2_000
 MAX_HINTS_PER_KIND = 500
+SENSITIVE_STEMS = ("secret", "credential", "private", "keystore", "token")
 
 _ROUTE_PATTERNS = (
     ("react-router", re.compile(r"""<Route\b[^>]*?\bpath\s*=\s*["']([^"'?#]+)""")),
     ("route-config", re.compile(r"""\bpath\s*:\s*["']([^"'?#]+)""")),
     ("flask-fastapi", re.compile(r"""@(?:app|router|blueprint)\.(?:get|post|put|patch|delete|options|route)\s*\(\s*["']([^"'?#]+)""")),
     ("django", re.compile(r"""\b(?:path|re_path)\s*\(\s*["']([^"'?#]+)""")),
+    ("laravel", re.compile(r"""\bRoute::(?:get|post|put|patch|delete|any|match)\s*\(\s*["']([^"'?#]+)""")),
 )
 _FORM_PATTERN = re.compile(r"""<form\b([^>]*)>(.*?)</form\s*>""", re.IGNORECASE | re.DOTALL)
 _ATTR_PATTERN = re.compile(r"""([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
@@ -42,17 +47,32 @@ def _line_number(text: str, offset: int) -> int:
     return text.count("\n", 0, offset) + 1
 
 
+def _is_sensitive_source(path: Path) -> bool:
+    name = path.name.casefold()
+    return (
+        name.startswith(".env")
+        or any(stem in name for stem in SENSITIVE_STEMS)
+        or name.endswith((".min.js", ".map"))
+    )
+
+
 def _clean_path(value: str) -> str | None:
+    """Return only a bounded local path; discard origins, queries and fragments."""
     value = value.strip()
-    if not value or value.startswith(("http://", "https://", "//", "data:", "javascript:")):
+    if not value or any(ord(char) < 32 for char in value):
         return None
-    if any(ord(char) < 32 for char in value):
+    try:
+        parts = urlsplit(value)
+    except ValueError:
         return None
-    parts = urlsplit(value)
+    if parts.scheme or parts.netloc or parts.path.startswith("//"):
+        return None
     path = parts.path
-    if not path:
+    if not path or not path.startswith(("/", "./", "../")) and not re.match(
+        r"^[A-Za-z0-9_~.-]+(?:/|$)", path
+    ):
         return None
-    if not path.startswith(("/", "./", "../")) and not re.match(r"^[A-Za-z0-9_~.-]+(?:/|$)", path):
+    if "\\" in path:
         return None
     return path[:300]
 
@@ -92,9 +112,7 @@ def extract_project_map(root: Path, files: list[Path]) -> dict[str, list]:
     for path in files:
         if scanned >= MAX_SOURCE_FILES or total_bytes >= MAX_TOTAL_SOURCE_BYTES:
             break
-        if path.suffix.lower() not in SOURCE_SUFFIXES:
-            continue
-        if path.name.endswith((".min.js", ".map")) or path.name in {".env", ".env.local"}:
+        if path.suffix.lower() not in SOURCE_SUFFIXES or _is_sensitive_source(path):
             continue
         try:
             size = path.stat().st_size
@@ -107,7 +125,10 @@ def extract_project_map(root: Path, files: list[Path]) -> dict[str, list]:
             continue
         scanned += 1
         total_bytes += size
-        relative = str(path.relative_to(root)).replace("\\", "/")
+        try:
+            relative = str(path.relative_to(root)).replace("\\", "/")
+        except ValueError:
+            continue
 
         for kind, pattern in _ROUTE_PATTERNS:
             for match in pattern.finditer(text):
@@ -123,7 +144,10 @@ def extract_project_map(root: Path, files: list[Path]) -> dict[str, list]:
             route_parts = list(parts[1:])
             if route_parts and route_parts[-1].startswith("page."):
                 route_parts.pop()
-            route = "/" + "/".join(part for part in route_parts if not (part.startswith("(") and part.endswith(")")))
+            route = "/" + "/".join(
+                part for part in route_parts
+                if not (part.startswith("(") and part.endswith(")"))
+            )
             route = route.rstrip("/") or "/"
             _add_unique(routes, {
                 "path": route, "source": relative, "line": 1, "kind": "next-app-router",
@@ -145,17 +169,16 @@ def extract_project_map(root: Path, files: list[Path]) -> dict[str, list]:
             body = form_match.group(2)
             for field_match in _INPUT_PATTERN.finditer(body):
                 field_attrs = _attrs(field_match.group(2))
-                field_type = field_attrs.get("type", "text").lower()
                 fields.append({
                     "tag": field_match.group(1).lower(),
-                    "type": field_type[:40],
+                    "type": field_attrs.get("type", "text")[:40].lower(),
                     "name": field_attrs.get("name", "")[:100],
                     "id": field_attrs.get("id", "")[:100],
                     "required": bool(re.search(r"\brequired\b", field_match.group(2), re.IGNORECASE)),
                 })
             _add_unique(forms, {
                 "source": relative, "line": _line_number(text, form_match.start()),
-                "action": action, "method": attributes.get("method", "get").lower(),
+                "action": action, "method": attributes.get("method", "get")[:12].lower(),
                 "fields": fields[:50],
             }, ("source", "line"))
 
@@ -184,25 +207,66 @@ def extract_project_map(root: Path, files: list[Path]) -> dict[str, list]:
     }
 
 
+def _dynamic_segment(segment: str) -> bool:
+    return (
+        (segment.startswith(":") and len(segment) > 1)
+        or (segment.startswith("[") and segment.endswith("]"))
+        or (segment.startswith("<") and segment.endswith(">"))
+        or segment == "*"
+    )
+
+
+def _route_match(route_parts: list[str], runtime_parts: list[str]) -> tuple[bool, int]:
+    """Return match and specificity; catch-all segments may consume zero or more parts."""
+    score = 0
+    i = j = 0
+    while i < len(route_parts) and j < len(runtime_parts):
+        expected = route_parts[i]
+        if expected in {"*", "[...slug]", "[[...slug]]"} or (
+            expected.startswith("[...") and expected.endswith("]")
+        ) or (expected.startswith("[[...") and expected.endswith("]]")):
+            return True, score
+        if _dynamic_segment(expected):
+            score += 1
+        elif expected == runtime_parts[j]:
+            score += 10
+        else:
+            return False, 0
+        i += 1
+        j += 1
+    if i == len(route_parts) and j == len(runtime_parts):
+        return True, score
+    if i == len(route_parts) - 1 and route_parts[i] == "*":
+        return True, score
+    return False, 0
+
+
 def correlate_runtime_url(runtime_url: str, routes: list[dict]) -> dict | None:
-    """Match a browser URL to an extracted route, including common dynamic segments."""
-    runtime_path = urlsplit(runtime_url).path.rstrip("/") or "/"
+    """Choose the most specific extracted route matching a browser URL."""
+    try:
+        runtime_path = urlsplit(runtime_url).path.rstrip("/") or "/"
+    except ValueError:
+        return None
+    if not runtime_path.startswith("/") or runtime_path.startswith("//"):
+        return None
     runtime_parts = runtime_path.strip("/").split("/") if runtime_path != "/" else []
-    for route in routes:
-        route_path = str(route.get("path", "/")).rstrip("/") or "/"
-        route_parts = route_path.strip("/").split("/") if route_path != "/" else []
-        if len(runtime_parts) != len(route_parts):
+    matches: list[tuple[int, int, dict, str]] = []
+    for index, route in enumerate(routes):
+        if not isinstance(route, dict):
             continue
-        matched = True
-        for expected, actual in zip(route_parts, runtime_parts):
-            dynamic = (
-                (expected.startswith(":") and len(expected) > 1)
-                or (expected.startswith("[") and expected.endswith("]"))
-                or (expected.startswith("<") and expected.endswith(">"))
-            )
-            if not dynamic and expected != actual:
-                matched = False
-                break
+        route_path = str(route.get("path", "/")).rstrip("/") or "/"
+        if not route_path.startswith("/") or route_path.startswith("//"):
+            continue
+        route_parts = route_path.strip("/").split("/") if route_path != "/" else []
+        matched, specificity = _route_match(route_parts, runtime_parts)
         if matched:
-            return {"route": route_path, "source": route.get("source"), "line": route.get("line"), "kind": route.get("kind")}
-    return None
+            matches.append((specificity, -index, route, route_path))
+    if not matches:
+        return None
+    _, _, route, route_path = max(matches, key=lambda item: (item[0], item[1]))
+    return {
+        "route": route_path,
+        "source": route.get("source"),
+        "line": route.get("line"),
+        "kind": route.get("kind"),
+    }
