@@ -115,3 +115,25 @@ app.post("/api/login", handler);
     assert ("/api/login", "server-route") in endpoints
     assert "private" not in repr(result)
     assert "userId" not in repr(result)
+
+
+def test_form_extraction_excludes_submit_buttons_from_fields(tmp_path):
+    source = tmp_path / "LoginPage.jsx"
+    source.write_text(
+        '''
+<form method="post">
+  <input name="email" type="email" required />
+  <input name="password" type="password" required />
+  <button type="submit">Sign in</button>
+</form>
+''',
+        encoding="utf-8",
+    )
+
+    result = extract_project_map(tmp_path, [source])
+
+    assert [field["tag"] for field in result["forms"][0]["fields"]] == [
+        "input",
+        "input",
+    ]
+    assert all(field["tag"] != "button" for field in result["forms"][0]["fields"])
