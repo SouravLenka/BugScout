@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 from urllib.parse import urlparse
 
+from bugscout.findings import sanitize_payload
+
 
 class BrowserController:
     def __init__(self, timeout_ms: int = 15000):
@@ -192,6 +194,6 @@ class BrowserController:
             context.close()
             browser.close()
         (out / "observation.json").write_text(
-            json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8"
+            json.dumps(sanitize_payload(result), indent=2, ensure_ascii=False), encoding="utf-8"
         )
         return result
