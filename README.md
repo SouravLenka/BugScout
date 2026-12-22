@@ -8,7 +8,7 @@ BugScout inspects developer-selected local web projects, proposes a startup comm
 
 ## Current status
 
-**Phase 1 foundation, bounded Phase 2 exploration, and the initial Phase 3/4 milestones are implemented on their development branches.** BugScout remains deliberately conservative: its current browser actions are limited to local same-origin navigation and observation.
+**Release-readiness work is in progress on the Phase 6 branch.** The current implementation provides bounded local exploration, source-aware project mapping, deterministic defect signals, responsive viewport checks, accessibility heuristics, performance observations and sanitized reports. It remains deliberately conservative: it follows observed same-origin links and does not submit forms or activate arbitrary controls.
 
 ## Current capabilities
 
@@ -24,7 +24,7 @@ BugScout inspects developer-selected local web projects, proposes a startup comm
 - Initial page title, visible text, links, buttons, forms, viewport dimensions and horizontal-overflow observation.
 - Browser console errors, uncaught page exceptions and failed-request collection.
 - Screenshot and JSON evidence output.
-- Initial deterministic signals for HTTP failures, JavaScript exceptions, console errors, failed requests, horizontal overflow, unlabeled buttons and images missing alt attributes.
+- Deterministic signals for HTTP failures, JavaScript exceptions, console errors, failed requests, missing resources, horizontal overflow, inaccessible controls, missing image alternatives, missing form labels, duplicate IDs and heading hierarchy issues.\n- Responsive checks at desktop, tablet and mobile viewport sizes.\n- Basic navigation timing and resource-transfer observations.\n- Finding evidence linked to page screenshots and likely source file/line locations.\n- Sanitized browser observations, including removal of URL query values before evidence persistence.\n- Chromium browser smoke tests on Linux and Windows CI runners.
 - Local JSON and Markdown reports with stable finding IDs, severity, confidence and raw evidence references.
 - Unit tests and a GitHub Actions test/lint workflow.
 
@@ -122,7 +122,7 @@ If the application does not become ready, inspect its log. BugScout does not ins
 
 See [architecture](docs/architecture.md), [roadmap](docs/roadmap.md), [safety model](docs/safety-model.md), and [architecture decisions](docs/decisions/0001-initial-architecture.md).
 
-The next milestones are safe interactive exploration, explicit pause gates for authentication and risky actions, deterministic finding validation, deduplication and developer-friendly reports. The optional Ollama planner uses local inference only; its output is treated as an untrusted proposal and cannot bypass deterministic policy.
+The remaining advanced milestones are authenticated test-account workflows, safe interactive control adapters, reproduction-based confirmation, visual regression, additional browser engines and benchmarked false-positive/recall measurements. The optional Ollama planner uses local inference only; its output is treated as an untrusted proposal and cannot bypass deterministic policy.
 
 ## Tests
 
@@ -131,7 +131,7 @@ pytest -q
 ruff check src tests
 ```
 
-The browser integration requires Playwright and Chromium to be installed separately.
+The browser integration tests require Playwright and Chromium; the CI workflow installs Chromium and runs on Linux and Windows. The local install instructions above install Chromium for the current machine.
 
 ## License
 
