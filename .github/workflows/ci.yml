@@ -4,7 +4,7 @@ on:
   pull_request:
   workflow_dispatch:
 jobs:
-  test:
+  test-matrix:
     strategy:
       fail-fast: false
       matrix:
@@ -22,3 +22,8 @@ jobs:
         run: python -m playwright install chromium
       - run: pytest -q
       - run: ruff check src tests
+  test:
+    needs: test-matrix
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Linux and Windows test matrix passed."
