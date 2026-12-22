@@ -173,10 +173,20 @@ def main(argv: list[str] | None = None) -> int:
             max_actions=args.max_actions,
             max_seconds=args.max_seconds,
         )
-        findings = normalize_findings(exploration["findings"])
         observations = [item["observation"] for item in exploration["pages"]]
+        page_by_url = {}
         for page in exploration["pages"]:
             page["source_location"] = correlate_runtime_url(page["url"], manifest.routes)
+            page_by_url[page["url"].split("?", 1)[0].split("#", 1)[0]] = page
+        for finding in exploration["findings"]:
+            evidence = finding.setdefault("evidence", {})
+            page = page_by_url.get(finding["url"].split("?", 1)[0].split("#", 1)[0])
+            if page:
+                evidence["page_title"] = page.get("title", "")
+                evidence["page_screenshot"] = page.get("screenshot", "")
+                evidence["source_location"] = page.get("source_location")
+                evidence["responsive_checks"] = page.get("observation", {}).get("responsive_checks", [])
+        findings = normalize_findings(exploration["findings"])
         summary = {
             "url": app.base_url,
             "project_map": {
@@ -201,6 +211,14 @@ def main(argv: list[str] | None = None) -> int:
             "failed_requests": [error for item in observations for error in item["failed_requests"]],
             "blocked_external_requests": [
                 error for item in observations for error in item.get("blocked_external_requests", [])
+            ],
+            "responsive_checks": [
+                {"url": item.get("url"), "checks": item.get("responsive_checks", [])}
+                for item in observations
+            ],
+            "performance": [
+                {"url": item.get("url"), "metrics": item.get("performance")}
+                for item in observations if item.get("performance")
             ],
         }
         report_json, report_markdown = write_report(summary, findings, output)
