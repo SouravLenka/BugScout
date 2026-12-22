@@ -45,13 +45,15 @@ def test_real_chromium_inspection_captures_evidence(tmp_path):
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        url = f"http://127.0.0.1:{server.server_port}/"
+        url = f"http://127.0.0.1:{server.server_port}/?session=browser-secret"
         observation = BrowserController(timeout_ms=5000).inspect(url, tmp_path)
         findings = detect_findings(observation)
 
         assert observation["http_status"] == 200
         assert (tmp_path / "page.png").exists()
         assert (tmp_path / "observation.json").exists()
+        persisted = (tmp_path / "observation.json").read_text(encoding="utf-8")
+        assert "browser-secret" not in persisted
         assert {item["profile"] for item in observation["responsive_checks"]} == {
             "desktop", "tablet", "mobile",
         }
