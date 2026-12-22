@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -78,12 +79,25 @@ def _open_activated_shell() -> int:
         )
         return 2
 
-    shell = shutil.which("pwsh") or shutil.which("powershell.exe") or "powershell.exe"
+    # Prefer the Windows PowerShell desktop executable. When launched from
+    # Windows Terminal, child shells inherit WT_SESSION and are opened as tabs.
+    # Remove those markers and request a new console so activation always gets
+    # its own standalone window instead of reusing the caller's terminal.
+    shell = shutil.which("powershell.exe") or shutil.which("pwsh") or "powershell.exe"
     # Escape apostrophes because the path is embedded in a PowerShell single-quoted string.
     quoted_script = str(activate_script).replace("'", "''")
     command = f". '{quoted_script}'"
+    child_env = os.environ.copy()
+    child_env.pop("WT_SESSION", None)
+    child_env.pop("WT_PROFILE_ID", None)
+    new_console = getattr(subprocess, "CREATE_NEW_CONSOLE", 0x00000010)
     try:
-        subprocess.Popen([shell, "-NoExit", "-Command", command], cwd=str(Path(sys.prefix).parent))
+        subprocess.Popen(
+            [shell, "-NoExit", "-Command", command],
+            cwd=str(Path(sys.prefix).parent),
+            env=child_env,
+            creationflags=new_console,
+        )
     except OSError as exc:
         print(f"BugScout: could not open a new PowerShell window: {exc}", file=sys.stderr)
         return 2

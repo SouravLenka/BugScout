@@ -9,10 +9,16 @@ def test_activate_opens_new_powershell_with_virtualenv(monkeypatch, tmp_path, ca
     activate.write_text("# test activation script", encoding="utf-8")
 
     calls = []
+    monkeypatch.setenv("WT_SESSION", "test-session")
+    monkeypatch.setenv("WT_PROFILE_ID", "test-profile")
     monkeypatch.setattr(cli.sys, "platform", "win32")
     monkeypatch.setattr(cli.sys, "prefix", str(venv))
     monkeypatch.setattr(cli.shutil, "which", lambda name: "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe")
-    monkeypatch.setattr(cli.subprocess, "Popen", lambda args, cwd: calls.append((args, cwd)))
+    monkeypatch.setattr(
+        cli.subprocess,
+        "Popen",
+        lambda args, cwd, env, creationflags: calls.append((args, cwd, env, creationflags)),
+    )
 
     assert cli._open_activated_shell() == 0
     assert calls == [
@@ -24,6 +30,8 @@ def test_activate_opens_new_powershell_with_virtualenv(monkeypatch, tmp_path, ca
                 f". '{activate}'",
             ],
             str(tmp_path),
+            {key: value for key, value in cli.os.environ.items() if key not in {"WT_SESSION", "WT_PROFILE_ID"}},
+            getattr(cli.subprocess, "CREATE_NEW_CONSOLE", 0x00000010),
         )
     ]
     assert "Opened a new PowerShell window" in capsys.readouterr().out
