@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -66,7 +65,7 @@ def _interactive_arguments() -> list[str] | None:
 
 def _open_activated_shell() -> int:
     """Open a new PowerShell window with this BugScout virtual environment active."""
-    if os.name != "nt":
+    if sys.platform != "win32":
         print("BugScout: --activate is currently supported on Windows only.", file=sys.stderr)
         return 2
 
