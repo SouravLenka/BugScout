@@ -16,6 +16,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="bugscout",
         description="Analyze and safely inspect a local web project.",
+        epilog=(
+            "Windows examples:\n"
+            "  .\\.venv\\Scripts\\bugscout.exe --help\n"
+            "  .\\.venv\\Scripts\\bugscout.exe \"C:\\path\\to\\web-app\"\n"
+            "  .\\.venv\\Scripts\\bugscout.exe \"C:\\path\\to\\web-app\" "
+            "--launch --url http://127.0.0.1:5173\n\n"
+            "If you want to type 'bugscout' without its full path, activate the "
+            "BugScout virtual environment first: .\\.venv\\Scripts\\Activate.ps1"
+        ),
     )
     parser.add_argument("project", nargs="?", default=".", help="Path to the project directory")
     parser.add_argument("--json", action="store_true", help="Print the project manifest as JSON")
