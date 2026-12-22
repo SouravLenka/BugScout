@@ -75,3 +75,21 @@ def test_decorative_images_with_explicit_empty_alt_are_not_flagged():
         "page": {"images": [{"alt_present": True, "alt_empty": True, "loaded": True, "src": "/decoration.svg"}]},
     }
     assert not any(item["category"] == "accessibility" for item in detect_findings(observation))
+
+
+def test_blocked_external_images_are_not_reported_as_broken_local_resources():
+    observation = {
+        "url": "http://127.0.0.1:8000/",
+        "page": {
+            "images": [{
+                "src": "https://cdn.example.com/image.png",
+                "alt_present": True,
+                "loaded": False,
+            }],
+        },
+        "blocked_external_requests": [{
+            "url": "https://cdn.example.com/image.png",
+            "reason": "outside_allowed_local_origin",
+        }],
+    }
+    assert not any(item["category"] == "resource" for item in detect_findings(observation))
