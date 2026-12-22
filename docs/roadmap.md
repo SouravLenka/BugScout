@@ -69,7 +69,8 @@
 - [x] Keep source snippets and literal values out of the project manifest and report.
 - [x] Add Laravel route extraction and Angular-style route-config path hints; recognize common dynamic route parameter syntaxes.
 - [ ] Improve component-to-route dependency mapping and import graph resolution.
-- [x] Add secret-canary tests and exclude sensitive/credential-named source files from source-map extraction.\n- [x] Bound form metadata values and reject malformed or non-local route candidates.
+- [x] Add secret-canary tests and exclude sensitive/credential-named source files from source-map extraction.
+- [x] Bound form metadata values and reject malformed or non-local route candidates.
 - [ ] Add fixture repositories for React, Next.js, Vue, Flask and Django.
 
 **Acceptance:** project analysis produces a bounded source map without executing project code or retaining source snippets/secrets, and browser pages can be linked to likely route definitions with file and line references.
@@ -89,14 +90,25 @@
 
 **Acceptance:** every reported item has a normalized schema, local URL, bounded evidence, stable identity and an explicit unverified status; duplicates are grouped and persisted evidence is sanitized.
 
-## Phase 6 — Advanced QA
+## Phase 6 — Release Readiness and Advanced QA
 
-- [ ] Accessibility scans with axe-core.
-- [ ] Responsive viewport checks and visual regression.
-- [ ] Performance audits.
-- [ ] Additional browser engines.
-- [ ] Authorized test-account workflows.
-- [ ] Playwright test generation for validated findings.
-- [ ] Benchmark suite with seeded defects and measurable recall/false-positive rates.
+**Status:** First-release QA coverage implemented; advanced authenticated, visual and multi-engine testing remains out of scope for the first release.
 
-Features advance only when the previous milestone has repeatable tests and measurable reliability.
+- [x] Accessibility heuristics for unnamed buttons/links, missing image alternatives, unlabeled form controls, duplicate IDs and heading hierarchy.
+- [x] Responsive overflow checks at desktop, tablet and mobile viewport sizes.
+- [x] Basic navigation timing and resource-transfer observations.
+- [x] Attach element selectors, page screenshots and source file/line hints to finding evidence where available.
+- [x] Sanitize browser observation JSON before persistence.
+- [x] Add a real Chromium browser smoke test against an intentionally defective local fixture.
+- [x] Run browser integration and unit tests on Linux and Windows CI.
+- [ ] Add axe-core integration for a broader WCAG rule set.
+- [ ] Add visual regression baselines and image-diff triage.
+- [ ] Add stable performance budgets and repeat-run variance reporting.
+- [ ] Add Firefox and WebKit test coverage.
+- [ ] Add authorized test-account workflows and synthetic form values with submission disabled by default.
+- [ ] Add safe reproduction/replay sequences and generated Playwright tests for validated findings.
+- [ ] Add a benchmark suite with seeded defects and measured recall/false-positive rates.
+
+**First-release acceptance:** a developer-approved local app can be inspected with bounded Chromium navigation, receive deterministic runtime/accessibility/responsive observations, and produce sanitized JSON/Markdown/HTML reports with screenshot and source references. CI exercises the browser path on Windows and Linux.
+
+**Release boundary:** BugScout does not claim comprehensive WCAG conformance, visual regression coverage, authenticated workflow testing, or confirmed reproduction of every finding. Those remain explicit follow-on milestones.
