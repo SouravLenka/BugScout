@@ -80,6 +80,28 @@ def write_report(
                 )
             lines.append("")
 
+    responsive = safe_observation.get("responsive_checks", [])
+    if responsive:
+        lines.extend(["## Responsive checks", "", "| Page | Viewport | Width | Document width | Overflow |", "|---|---|---:|---:|---|"])
+        for page in responsive:
+            for check in page.get("checks", []):
+                lines.append(
+                    f"| {page.get('url', '')} | {check.get('profile', '')} | "
+                    f"{check.get('width', '')} | {check.get('document_width', '')} | "
+                    f"{'Yes' if check.get('horizontal_overflow') else 'No'} |"
+                )
+        lines.append("")
+    performance = safe_observation.get("performance", [])
+    if performance:
+        lines.extend(["## Performance observations", "", "| Page | DOM ready (ms) | Load event (ms) | Transfer (bytes) | Resources |", "|---|---:|---:|---:|---:|"])
+        for item in performance:
+            metrics = item.get("metrics") or {}
+            lines.append(
+                f"| {item.get('url', '')} | {metrics.get('dom_content_loaded_ms', '')} | "
+                f"{metrics.get('load_event_ms', '')} | {metrics.get('transfer_size_bytes', '')} | "
+                f"{metrics.get('resource_count', '')} |"
+            )
+        lines.append("")
     lines.extend(["## Findings", ""])
     if not safe_findings:
         lines.append(
@@ -99,6 +121,15 @@ def write_report(
             f"Expected: {item['expected']}", "",
             f"Evidence: {json.dumps(item['evidence'], ensure_ascii=False)[:1500]}", "",
         ])
+        source = item.get("evidence", {}).get("source_location")
+        if source:
+            lines.append(
+                f"Source: {source.get('source', '')}:{source.get('line', '')}"
+            )
+        screenshot = item.get("evidence", {}).get("page_screenshot", "")
+        if isinstance(screenshot, str) and screenshot.startswith("page-") and "/" in screenshot and ".." not in screenshot:
+            lines.append(f"Screenshot: [{screenshot}]({screenshot})")
+        lines.append("")
     lines.extend([
         "## Artifacts", "",
         "- report.json: sanitized machine-readable report.",
@@ -123,7 +154,17 @@ def write_report(
             f"<p><strong>Page:</strong> {html.escape(item['url'])}</p>"
             f"<p><strong>Observed:</strong> {html.escape(item['actual'])}</p>"
             f"<p><strong>Expected:</strong> {html.escape(item['expected'])}</p>"
-            f"<details><summary>Evidence</summary><pre>{evidence}</pre></details>"
+            + (
+                f"<p><strong>Source:</strong> {html.escape(str(item['evidence'].get('source_location', {}).get('source', '')))}:"
+                f"{html.escape(str(item['evidence'].get('source_location', {}).get('line', '')))}</p>"
+                if item.get("evidence", {}).get("source_location") else ""
+            )
+            + (
+                f"<p><a href='{html.escape(str(item['evidence'].get('page_screenshot', '')), quote=True)}'>Open page screenshot</a></p>"
+                if str(item.get("evidence", {}).get("page_screenshot", "")).startswith("page-")
+                and ".." not in str(item.get("evidence", {}).get("page_screenshot", "")) else ""
+            )
+            + f"<details><summary>Evidence</summary><pre>{evidence}</pre></details>"
             "</article>"
         )
     screenshot_links = []
