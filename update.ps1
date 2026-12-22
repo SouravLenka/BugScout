@@ -41,4 +41,11 @@ if ($currentHash -ne $installedHash) {
 }
 
 Write-Host "BugScout is up to date." -ForegroundColor Green
-Write-Host "Run: .\.venv\Scripts\bugscout.exe --help"
+$bugscoutExe = Join-Path $repoRoot ".venv\Scripts\bugscout.exe"
+Write-Host ""
+Write-Host "Quick start:" -ForegroundColor Cyan
+Write-Host "  & `"$bugscoutExe`" --help"
+Write-Host "  & `"$bugscoutExe`" `"C:\path\to\your\web-app`" --launch --url http://127.0.0.1:5173"
+Write-Host ""
+Write-Host "Optional: activate this environment to use the short 'bugscout' command:"
+Write-Host "  .\.venv\Scripts\Activate.ps1"

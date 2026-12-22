@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,6 +18,20 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="bugscout",
         description="Analyze and safely inspect a local web project.",
+        epilog=(
+            "Windows examples:\n"
+            "  .\\.venv\\Scripts\\bugscout.exe --help\n"
+            "  .\\.venv\\Scripts\\bugscout.exe \"C:\\path\\to\\web-app\"\n"
+            "  .\\.venv\\Scripts\\bugscout.exe \"C:\\path\\to\\web-app\" "
+            "--launch --url http://127.0.0.1:5173\n\n"
+            "If you want to type 'bugscout' without its full path, activate the "
+            "BugScout virtual environment first: .\\.venv\\Scripts\\Activate.ps1"
+        ),
+    )
+    parser.add_argument(
+        "--activate",
+        action="store_true",
+        help="Open a new PowerShell window with the BugScout environment activated (Windows)",
     )
     parser.add_argument("project", nargs="?", default=".", help="Path to the project directory")
     parser.add_argument("--json", action="store_true", help="Print the project manifest as JSON")
@@ -45,6 +61,36 @@ def _interactive_arguments() -> list[str] | None:
         print("No application URL supplied. Startup cancelled.")
         return None
     return [".", "--launch", "--url", target_url]
+
+
+def _open_activated_shell() -> int:
+    """Open a new PowerShell window with this BugScout virtual environment active."""
+    if sys.platform != "win32":
+        print("BugScout: --activate is currently supported on Windows only.", file=sys.stderr)
+        return 2
+
+    activate_script = Path(sys.prefix) / "Scripts" / "Activate.ps1"
+    if not activate_script.is_file():
+        print(
+            "BugScout: could not find the virtual environment activation script at "
+            f"{activate_script}. Reinstall BugScout or run it from its virtual environment.",
+            file=sys.stderr,
+        )
+        return 2
+
+    shell = shutil.which("pwsh") or shutil.which("powershell.exe") or "powershell.exe"
+    # Escape apostrophes because the path is embedded in a PowerShell single-quoted string.
+    quoted_script = str(activate_script).replace("'", "''")
+    command = f". '{quoted_script}'"
+    try:
+        subprocess.Popen([shell, "-NoExit", "-Command", command], cwd=str(Path(sys.prefix).parent))
+    except OSError as exc:
+        print(f"BugScout: could not open a new PowerShell window: {exc}", file=sys.stderr)
+        return 2
+
+    print("Opened a new PowerShell window with BugScout activated.")
+    print("Type 'bugscout --help' in the new window to see available commands.")
+    return 0
 
 
 def _approval_granted(response: str) -> bool:
@@ -84,6 +130,8 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         raw_args = interactive
     args = build_parser().parse_args(raw_args)
+    if args.activate:
+        return _open_activated_shell()
     try:
         manifest = ProjectAnalyzer().inspect(Path(args.project))
     except (OSError, ValueError) as exc:

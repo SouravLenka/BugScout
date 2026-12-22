@@ -8,7 +8,7 @@ BugScout inspects developer-selected local web projects, proposes a startup comm
 
 ## Current status
 
-**Release-readiness work is in progress on the Phase 6 branch.** The current implementation provides bounded local exploration, source-aware project mapping, deterministic defect signals, responsive viewport checks, accessibility heuristics, performance observations and sanitized reports. It remains deliberately conservative: it follows observed same-origin links and does not submit forms or activate arbitrary controls.
+**The first MVP release is merged into `main`.** The current implementation provides bounded local exploration, source-aware project mapping, deterministic defect signals, responsive viewport checks, accessibility heuristics, performance observations and sanitized reports. It remains deliberately conservative: it follows observed same-origin links and does not submit forms or activate arbitrary controls.
 
 ## Current capabilities
 
@@ -57,21 +57,74 @@ The project is installed in editable mode. Normal Python source changes are imme
 
 It fast-forwards the current Git branch and compares the pyproject.toml hash with the last successful dependency sync. It runs pip install -e ".[dev,browser]" and installs Chromium only when that dependency configuration changes (or on the first run). The script uses .venv directly and does not require manual activation.
 
-## Start BugScout with one command
+## Start BugScout on Windows
 
-Open PowerShell in the root directory of the web project you want to test, then run:
+### Open a dedicated BugScout shell
 
-```powershell
-bugscout
-```
-
-BugScout prompts for the local application URL, analyzes the current project directory, displays the proposed startup command and asks you to type `YES` before executing it. It then waits for the app, explores the local site within its configured budgets, and writes the findings and memory to `bugscout-artifacts/<UTC timestamp>/`.
-
-The guided command uses the rule-based planner by default. To use an Ollama model locally, run the explicit CLI form:
+After BugScout is installed, run this from PowerShell:
 
 ```powershell
-bugscout . --launch --url http://127.0.0.1:5173 --planner ollama --model qwen2.5:3b
+& "C:\path\to\BugScout\.venv\Scripts\bugscout.exe" --activate
 ```
+
+BugScout opens a **new PowerShell window** with its virtual environment activated. The original PowerShell window stays unchanged. In the new window, the short `bugscout` command is available:
+
+```powershell
+bugscout --help
+```
+
+This command currently supports Windows PowerShell and PowerShell 7 on Windows.
+
+
+You do **not** need to add BugScout permanently to your Windows PATH.
+
+### Option A: Run with the full executable path (recommended)
+
+From any PowerShell directory:
+
+```powershell
+& "C:\path\to\BugScout\.venv\Scripts\bugscout.exe" --help
+& "C:\path\to\BugScout\.venv\Scripts\bugscout.exe" "C:\path\to\your\web-app" --launch --url http://127.0.0.1:5173
+```
+
+Replace the paths with your actual folders. Review the proposed startup command and type `YES` only when it is safe to run.
+
+### Option B: Activate the virtual environment
+
+Open PowerShell in the BugScout repository:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+bugscout --help
+```
+
+Then move to the web project and run:
+
+```powershell
+cd "C:\path\to\your\web-app"
+bugscout --launch --url http://127.0.0.1:5173
+```
+
+If PowerShell blocks activation scripts, use a session-only policy change:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
+
+Closing that PowerShell window resets the session-only policy. Alternatively, use Option A and avoid activation entirely.
+
+### Common commands
+
+| Task | Command |
+|---|---|
+| Show all options | `bugscout --help` |
+| Analyze project only | `bugscout "C:\path\to\web-app"` |
+| Print project map as JSON | `bugscout "C:\path\to\web-app" --json` |
+| Launch and inspect | `bugscout "C:\path\to\web-app" --launch --url http://127.0.0.1:5173` |
+| Use local Ollama planner | `bugscout . --launch --url http://127.0.0.1:5173 --planner ollama --model qwen2.5:3b` |
+
+When the virtual environment is not activated, prefix these commands with the full path to `bugscout.exe` as shown in Option A.
 
 ## Analyze a project without launching it
 
