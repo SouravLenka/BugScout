@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -86,7 +87,7 @@ def _open_activated_shell() -> int:
     # Escape apostrophes because the path is embedded in a PowerShell single-quoted string.
     quoted_script = str(activate_script).replace("'", "''")
     command = f". '{quoted_script}'"
-    child_env = __import__("os").environ.copy()
+    child_env = os.environ.copy()
     child_env.pop("WT_SESSION", None)
     child_env.pop("WT_PROFILE_ID", None)
     new_console = getattr(subprocess, "CREATE_NEW_CONSOLE", 0x00000010)
