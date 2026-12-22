@@ -11,7 +11,7 @@ def test_activate_opens_new_powershell_with_virtualenv(monkeypatch, tmp_path, ca
     activate.write_text("# test activation script", encoding="utf-8")
 
     calls = []
-    monkeypatch.setattr(cli.os, "name", "nt")
+    monkeypatch.setattr(cli.sys, "platform", "win32")
     monkeypatch.setattr(cli.sys, "prefix", str(venv))
     monkeypatch.setattr(cli.shutil, "which", lambda name: "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe")
     monkeypatch.setattr(cli.subprocess, "Popen", lambda args, cwd: calls.append((args, cwd)))
@@ -32,7 +32,7 @@ def test_activate_opens_new_powershell_with_virtualenv(monkeypatch, tmp_path, ca
 
 
 def test_activate_is_rejected_outside_windows(monkeypatch, capsys):
-    monkeypatch.setattr(cli.os, "name", "posix")
+    monkeypatch.setattr(cli.sys, "platform", "linux")
 
     assert cli._open_activated_shell() == 2
     assert "Windows only" in capsys.readouterr().err
