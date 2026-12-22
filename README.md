@@ -46,6 +46,16 @@ playwright install chromium
 
 On macOS/Linux, activate with `source .venv/bin/activate`.
 
+## Update an existing Windows checkout
+
+The project is installed in editable mode. Normal Python source changes are immediately available; do not reinstall packages after every git pull. Run the updater from the repository root:
+
+```powershell
+.\\update.ps1
+```
+
+It fast-forwards the current Git branch and compares the pyproject.toml hash with the last successful dependency sync. It runs pip install -e ".[dev,browser]" and installs Chromium only when that dependency configuration changes (or on the first run). The script uses .venv directly and does not require manual activation.
+
 ## Analyze a project (no code execution)
 
 ```powershell
@@ -67,7 +77,7 @@ bugscout "C:/path/to/your/project" --launch --url http://127.0.0.1:5173 --planne
 A seeded test site is included at `tests/fixtures/buggy_web_app`. You can use it to exercise the workflow without installing a web framework:
 
 ```powershell
-bugscout tests/fixtures/buggy_web_app --launch --url http://127.0.0.1:8000 --max-pages 5
+bugscout tests/fixtures/buggy_web_app --launch --url http://127.0.0.1:8000 --max-pages 5 --max-actions 20 --max-seconds 120
 ```
 
 Review the proposed command and type `YES` when prompted. The fixture intentionally contains detectable issues and a second page for same-origin crawling.

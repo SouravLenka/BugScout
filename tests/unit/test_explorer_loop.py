@@ -49,3 +49,25 @@ def test_explorer_records_and_rejects_invalid_planner_target(tmp_path, monkeypat
     assert result["pages_visited"] == 1
     assert result["decisions"][0]["policy"] == "rejected"
     assert "not observed" in result["decisions"][0]["reason"]
+
+
+def test_explorer_stops_at_action_budget(tmp_path, monkeypatch):
+    monkeypatch.setattr("bugscout.agent.explorer.BrowserController", FakeBrowser)
+    result = explore_local_site(
+        "http://127.0.0.1:8000/",
+        tmp_path,
+        max_pages=5,
+        planner=ChoosingPlanner(),
+        max_actions=1,
+    )
+    assert result["action_count"] == 1
+    assert result["action_budget"] == 1
+    assert result["stop_reason"] == "action_budget_exhausted"
+    assert result["pages_visited"] == 1
+
+
+def test_explorer_rejects_invalid_action_budget(tmp_path):
+    import pytest
+
+    with pytest.raises(ValueError, match="max_actions"):
+        explore_local_site("http://127.0.0.1:8000/", tmp_path, max_actions=101)
