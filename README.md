@@ -59,6 +59,23 @@ It fast-forwards the current Git branch and compares the pyproject.toml hash wit
 
 ## Start BugScout on Windows
 
+### Open a dedicated BugScout shell
+
+After BugScout is installed, run this from PowerShell:
+
+```powershell
+& "C:\path\to\BugScout\.venv\Scripts\bugscout.exe" --activate
+```
+
+BugScout opens a **new PowerShell window** with its virtual environment activated. The original PowerShell window stays unchanged. In the new window, the short `bugscout` command is available:
+
+```powershell
+bugscout --help
+```
+
+This command currently supports Windows PowerShell and PowerShell 7 on Windows.
+
+
 You do **not** need to add BugScout permanently to your Windows PATH.
 
 ### Option A: Run with the full executable path (recommended)
