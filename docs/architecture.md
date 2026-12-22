@@ -41,7 +41,7 @@ The diagram describes the target architecture. Phase 1 implements only the proje
 - Exclude generated and dependency directories such as `.git`, `node_modules`, virtual environments, caches and build output.
 - Detect supported project metadata and likely framework.
 - Identify entry points and candidate start scripts.
-- Build a compact project manifest; do not recursively load all source into an LLM.
+- Build a compact project manifest; do not recursively load all source into an LLM.\n- Extract bounded route, form, API-path and component hints from allowlisted source file types.\n- Persist only identifiers, route paths and source file/line references; never persist source snippets or literal values.\n- Correlate observed browser URLs to static/dynamic route patterns where possible.
 
 ### B. Environment preparation
 - Determine whether required runtimes appear to be installed.
@@ -58,11 +58,13 @@ Dependency installation is not automatic in the initial design. If dependencies 
 Playwright is the browser automation boundary. The browser controller should expose a narrow set of typed operations rather than arbitrary browser scripting.
 
 Observation should prioritize:
-1. Accessibility tree / semantic DOM information.
-2. Visible interactive elements and their attributes.
+1. Semantic DOM structure, accessible names, form labels, headings, landmarks and duplicate identifiers.
+2. Visible interactive elements, stable CSS locator hints and relevant attributes, without reading field values.
 3. Current URL, title and page state.
-4. Console errors, uncaught page exceptions and failed requests.
-5. Screenshots for visual inspection and evidence.
+4. Console errors, uncaught page exceptions, failed requests and missing resources.
+5. Responsive overflow observations at desktop, tablet and mobile viewport sizes.
+6. Basic navigation timing and resource-transfer metrics.
+7. Screenshots for visual inspection and evidence.
 
 Screenshots complement structured DOM observations; they should not be the only source of truth.
 
@@ -83,16 +85,15 @@ The model proposes actions; a deterministic policy layer validates and executes 
 ### E. Finding pipeline
 Candidate signals come from deterministic detectors and agent observations. A finding should be normalized, checked for duplicates, and validated where possible before it is reported.
 
-Each finding should eventually include:
+Each finding should include:
 - Stable finding identifier.
 - Title and category.
 - Severity and confidence.
-- Affected URL and optional selector/component.
+- Affected loopback URL and optional element selector.
 - Expected and observed behaviour.
-- Reproduction steps.
-- Evidence references (screenshot, console, network or accessibility output).
-- First-seen and last-seen timestamps.
-- Validation status and suggested next step.
+- Evidence references, including screenshot and likely source location where available.
+- Explicit validation status; current deterministic signals remain unverified until reproduced.
+- A suggested next step.
 
 An AI explanation is not proof. Reports must preserve the raw evidence behind each claim.
 
@@ -100,7 +101,7 @@ An AI explanation is not proof. Reports must preserve the raw evidence behind ea
 
 | Module | Responsibility | Phase |
 |---|---|---|
-| `project_analyzer` | Scan project metadata, detect framework and extract project map | 1, 4 |
+| `project_analyzer` | Scan project metadata, detect framework, extract routes/forms/API/component hints and correlate browser URLs | 1, 4 |
 | `environment` | Runtime checks, approved startup, readiness polling and cleanup | 1 |
 | `browser` | Playwright lifecycle, navigation and safe interaction primitives | 1–3 |
 | `observability` | DOM/page snapshots, console, page errors, network telemetry, screenshots | 1 |
@@ -195,4 +196,4 @@ A page URL alone is not a sufficient state key. The same URL may represent diffe
 
 ## 9. Initial implementation boundary
 
-Phase 1 proves the execution and observation foundation. It does not attempt to behave autonomously. Do not add an LLM until the deterministic project-launch and browser-inspection pipeline is testable and reliable.
+Phase 1 proved the local execution and observation foundation. Later phases added bounded navigation, per-run memory, source mapping, normalized finding reports and release-readiness checks. The first release remains intentionally read-only: it does not submit forms or activate arbitrary controls, and its accessibility checks are heuristics rather than a full WCAG audit.

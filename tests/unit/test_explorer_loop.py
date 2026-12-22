@@ -71,3 +71,19 @@ def test_explorer_rejects_invalid_action_budget(tmp_path):
 
     with pytest.raises(ValueError, match="max_actions"):
         explore_local_site("http://127.0.0.1:8000/", tmp_path, max_actions=101)
+
+
+def test_explorer_writes_per_run_memory(tmp_path, monkeypatch):
+    monkeypatch.setattr("bugscout.agent.explorer.BrowserController", FakeBrowser)
+    result = explore_local_site(
+        "http://127.0.0.1:8000/",
+        tmp_path,
+        max_pages=5,
+        planner=ChoosingPlanner(),
+    )
+
+    memory_file = tmp_path / "memory.json"
+    assert result["memory_file"] == str(memory_file)
+    assert memory_file.exists()
+    assert len(result["memory"]["visited_urls"]) == 2
+    assert len(result["memory"]["action_history"]) >= 1

@@ -21,53 +21,94 @@
 
 ## Phase 2 — The Brain: Constrained Autonomous Exploration
 
+**Status:** Bounded same-origin link exploration implemented; safe interactive actions and robust planner recovery remain.
+
 - [x] Typed page observations and bounded same-origin link exploration (rule-based first planner).
 - [x] Typed model decision and browser action contracts.
 - [x] Local Ollama planner adapter with strict JSON output.
 - [ ] Allowlisted actions: inspect, click safe internal link, open menu, select non-destructive control, scroll.
 - [ ] Configurable local model adapter and structured planner output.
-- [ ] Observe → Analyze → Plan → Act → Verify loop.
+- [ ] Observe → Analyze → Plan → Act → Verify loop for interactive actions.
 - [x] Deterministic policy validates every navigation against observed links, exact origin, depth and page budgets.
-- [x] Add explicit planner-decision and exploration-time budgets with stop reasons.\n- [ ] Add robust model retry policy.
+- [x] Explicit planner-decision and exploration-time budgets with stop reasons.
+- [ ] Robust model retry and fallback policy.
 - [x] Browser distinguishes policy-blocked external requests from genuine failed requests.
 - [x] Every accepted navigation is followed by a fresh page observation.
-- [ ] Add interactive menu, safe control and scroll action adapters.
+- [ ] Interactive menu, safe control and scroll action adapters.
 - [x] Local model output is treated as untrusted; external redirects from local planner endpoint are blocked.
 
 **Acceptance:** the planner can choose only permitted actions, invalid plans are rejected, and the agent stops safely when uncertain or out of budget.
 
 ## Phase 3 — Memory and Controlled Exploration
 
-- [ ] URL and page-state fingerprints.
-- [ ] Visited pages, explored elements and action history.
-- [ ] Loop prevention, deduplication and navigation depth limits.
+**Status:** Initial per-run state memory and deduplication implemented; risk-aware pause gates remain.
+
+- [x] Page-state fingerprints based on normalized visible content and observed controls.
+- [x] Per-run visited URLs, explored element keys and action history.
+- [x] Duplicate-state detection and loop prevention.
+- [x] Navigation depth limits.
 - [ ] Synthetic form values with submission disabled by default.
 - [ ] Pause on authentication, external navigation and risky actions.
+- [ ] Persist and resume sessions across separate runs with explicit user control.
+- [x] Redact query values and fragments from persisted memory URLs.
+
+**Acceptance:** equivalent states are not repeatedly explored, the run has an auditable action history, and authentication or risky operations cannot be crossed without an explicit safe pause/approval design.
 
 ## Phase 4 — Source-Aware Project Understanding
 
-- [ ] Framework adapters for route and component hints.
-- [ ] Form, API endpoint and navigation map extraction.
-- [ ] Source-to-browser page correlation.
-- [ ] Secret exclusion and redaction tests.
+**Status:** Source-map extraction and route correlation hardened; broader adapters and import-graph analysis remain.
+
+- [x] Bounded source inspection with file-count and byte limits.
+- [x] Extract route hints from React Router-style declarations, route config, Flask/FastAPI decorators and Django URL declarations.
+- [x] Infer Next.js App Router and Pages Router routes from file paths.
+- [x] Extract HTML form actions, methods and field metadata without retaining entered values.
+- [x] Extract relative API endpoint paths from common fetch/axios/requests patterns.
+- [x] Extract component name hints from JSX/TSX/Vue/Svelte source.
+- [x] Correlate observed browser URLs with static and dynamic source routes.
+- [x] Include source map and browser-to-source references in JSON and Markdown reports.
+- [x] Keep source snippets and literal values out of the project manifest and report.
+- [x] Add Laravel route extraction and Angular-style route-config path hints; recognize common dynamic route parameter syntaxes.
+- [ ] Improve component-to-route dependency mapping and import graph resolution.
+- [x] Add secret-canary tests and exclude sensitive/credential-named source files from source-map extraction.
+- [x] Bound form metadata values and reject malformed or non-local route candidates.
+- [ ] Add fixture repositories for React, Next.js, Vue, Flask and Django.
+
+**Acceptance:** project analysis produces a bounded source map without executing project code or retaining source snippets/secrets, and browser pages can be linked to likely route definitions with file and line references.
 
 ## Phase 5 — Finding Validation and Reporting
 
-- [ ] Normalized finding schema, severity and confidence.
-- [ ] Deterministic console, network, broken-link and layout checks.
-- [ ] Candidate validation and duplicate grouping.
-- [x] Initial JSON and Markdown reports with evidence-backed deterministic observations.
-- [ ] Full reproduction sequences and HTML report.
-- [ ] Evidence attachments and finding-to-evidence links.
+**Status:** Initial normalized finding pipeline and sanitized multi-format reporting implemented; reproduction-based confirmation and richer evidence capture remain.
 
-## Phase 6 — Advanced QA
+- [x] Normalized finding schema, severity and confidence.
+- [x] Deterministic console, network, broken-link (via inspected HTTP responses) and layout checks.
+- [x] Candidate structure validation, duplicate grouping and stable finding IDs.
+- [x] JSON and Markdown reports with evidence-backed observations.
+- [x] Standalone HTML report with finding details and screenshot links.
+- [x] Redact credentials, bearer tokens, URL query values and fragments from persisted report evidence.
+- [ ] Full reproduction sequences and explicit reproduction status after safe replay.
+- [ ] Evidence attachments and finding-to-evidence links for DOM elements and source locations.
 
-- [ ] Accessibility scans with axe-core.
-- [ ] Responsive viewport checks and visual regression.
-- [ ] Performance audits.
-- [ ] Additional browser engines.
-- [ ] Authorized test-account workflows.
-- [ ] Playwright test generation for validated findings.
-- [ ] Benchmark suite with seeded defects and measurable recall/false-positive rates.
+**Acceptance:** every reported item has a normalized schema, local URL, bounded evidence, stable identity and an explicit unverified status; duplicates are grouped and persisted evidence is sanitized.
 
-Features advance only when the previous milestone has repeatable tests and measurable reliability.
+## Phase 6 — Release Readiness and Advanced QA
+
+**Status:** First-release QA coverage implemented; advanced authenticated, visual and multi-engine testing remains out of scope for the first release.
+
+- [x] Accessibility heuristics for unnamed buttons/links, missing image alternatives, unlabeled form controls, duplicate IDs and heading hierarchy.
+- [x] Responsive overflow checks at desktop, tablet and mobile viewport sizes.
+- [x] Basic navigation timing and resource-transfer observations.
+- [x] Attach element selectors, page screenshots and source file/line hints to finding evidence where available.
+- [x] Sanitize browser observation JSON before persistence.
+- [x] Add a real Chromium browser smoke test against an intentionally defective local fixture.
+- [x] Run browser integration and unit tests on Linux and Windows CI.
+- [ ] Add axe-core integration for a broader WCAG rule set.
+- [ ] Add visual regression baselines and image-diff triage.
+- [ ] Add stable performance budgets and repeat-run variance reporting.
+- [ ] Add Firefox and WebKit test coverage.
+- [ ] Add authorized test-account workflows and synthetic form values with submission disabled by default.
+- [ ] Add safe reproduction/replay sequences and generated Playwright tests for validated findings.
+- [ ] Add a benchmark suite with seeded defects and measured recall/false-positive rates.
+
+**First-release acceptance:** a developer-approved local app can be inspected with bounded Chromium navigation, receive deterministic runtime/accessibility/responsive observations, and produce sanitized JSON/Markdown/HTML reports with screenshot and source references. CI exercises the browser path on Windows and Linux.
+
+**Release boundary:** BugScout does not claim comprehensive WCAG conformance, visual regression coverage, authenticated workflow testing, or confirmed reproduction of every finding. Those remain explicit follow-on milestones.

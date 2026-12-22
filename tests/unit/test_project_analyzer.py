@@ -55,3 +55,22 @@ def test_scan_stops_at_file_limit(tmp_path):
 
     assert manifest.scanned_files == 3
     assert any("configured limit" in warning for warning in manifest.warnings)
+
+
+def test_project_analyzer_includes_source_aware_map(tmp_path):
+    (tmp_path / "package.json").write_text(
+        json.dumps({"name": "mapped-app", "scripts": {"dev": "vite"}}),
+        encoding="utf-8",
+    )
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "App.tsx").write_text(
+        '<Route path="/dashboard" element={<Dashboard />} />',
+        encoding="utf-8",
+    )
+
+    manifest = ProjectAnalyzer().inspect(tmp_path)
+
+    assert manifest.route_hints == ["/dashboard"]
+    assert manifest.routes[0]["source"] == "src/App.tsx"
+    assert manifest.to_dict()["routes"][0]["path"] == "/dashboard"
