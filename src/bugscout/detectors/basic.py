@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 from typing import Any
+from urllib.parse import urlsplit
 
 
 def _finding(
@@ -96,7 +97,16 @@ def detect_findings(observation: dict[str, Any]) -> list[dict[str, Any]]:
                 "A visible image does not have an alt attribute.", {"element": image},
                 "Images should have appropriate alternative text or an explicit empty alt for decorative images.",
             ))
-        if image.get("loaded") is False and image.get("src"):
+        image_src = str(image.get("src", ""))
+        try:
+            image_url = urlsplit(image_src)
+            is_local_image = (
+                image_url.scheme in {"http", "https"}
+                and image_url.hostname in {"127.0.0.1", "localhost", "::1"}
+            )
+        except ValueError:
+            is_local_image = False
+        if image.get("loaded") is False and is_local_image:
             findings.append(_finding(
                 "resource", "Image resource failed to load", "medium", "high", url,
                 "A visible image did not complete loading with non-zero natural dimensions.",
