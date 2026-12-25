@@ -6,6 +6,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from bugscout.findings import sanitize_payload
+from bugscout.agent.interaction import build_interaction_inventory
 
 
 class BrowserController:
@@ -179,6 +180,7 @@ class BrowserController:
                 responsive_checks.append({"profile": label, **dimensions})
             page.set_viewport_size({"width": 1365, "height": 900})
             result = {
+                "interaction_inventory": build_interaction_inventory(snapshot),
                 "url": snapshot["url"],
                 "http_status": response.status if response else None,
                 "title": snapshot["title"],
