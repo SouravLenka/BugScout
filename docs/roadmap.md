@@ -126,6 +126,8 @@
 
 **Status:** Milestone 7A implemented on a feature branch: bounded interactive-element inventory and conservative risk classification. No controls are activated in this milestone.
 
+The proposed safe interaction architecture is documented in [Phase 3 Safe Interaction Design](designs/phase3-safe-interactions.md) and is awaiting approval before implementation.
+
 - [x] Discover visible links, buttons, form fields and control metadata from the DOM.
 - [x] Build a bounded, deduplicated interaction inventory with selectors and accessible labels where available.
 - [x] Classify controls as navigation candidates, approval required, blocked, or observe only.
