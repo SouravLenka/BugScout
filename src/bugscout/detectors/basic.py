@@ -1,9 +1,10 @@
 """Conservative deterministic checks over captured browser evidence."""
 from __future__ import annotations
 
-import hashlib
 from typing import Any
 from urllib.parse import urlsplit
+
+from bugscout.findings import finding_id
 
 
 def _finding(
@@ -16,9 +17,8 @@ def _finding(
     evidence: dict[str, Any],
     expected: str | None = None,
 ) -> dict[str, Any]:
-    key = hashlib.sha256(f"{category}|{url}|{title}".encode()).hexdigest()[:12]
     return {
-        "id": f"BS-{key.upper()}",
+        "id": finding_id(category, url, title, evidence),
         "category": category,
         "title": title,
         "severity": severity,
@@ -37,6 +37,13 @@ def detect_findings(observation: dict[str, Any]) -> list[dict[str, Any]]:
     url = str(observation.get("url", ""))
     page = observation.get("page") if isinstance(observation.get("page"), dict) else {}
     status = observation.get("http_status")
+    if observation.get("navigation_error"):
+        message = str(observation["navigation_error"])
+        findings.append(_finding(
+            "navigation", "Page navigation failed", "medium", "high", url,
+            message[:1000], {"navigation_error": message[:1000]},
+            "The observed same-origin page should load successfully.",
+        ))
     if isinstance(status, int) and status >= 400:
         findings.append(_finding(
             "http", f"Application returned HTTP {status}",

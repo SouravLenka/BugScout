@@ -4,6 +4,7 @@ Test organization:
 
 - `unit/`: isolated tests for project analysis, policy, state and finding logic.
 - `integration/`: process runner and Playwright integration tests.
-- `fixtures/intentionally_buggy_app/`: controlled local app with known defects, used to measure detection quality.
+- `fixtures/buggy_web_app/`: controlled local app with known synthetic defects.
+- `../benchmarks/`: report-scoring harness and expected signatures for the controlled fixture.
 
-The intentionally buggy fixture should use synthetic data only. Add tests alongside each implemented module; do not treat unimplemented architecture placeholders as passing functionality.
+The fixture uses synthetic data only. Benchmark metrics describe only the report and case file supplied to the runner; they are not general accuracy claims. Add tests alongside each implemented module; do not treat unimplemented architecture placeholders as passing functionality.

@@ -1,0 +1,22 @@
+{
+  "id": "bugscout-buggy-web-app-v1",
+  "description": "Known synthetic issues in tests/fixtures/buggy_web_app, plus clean about-page controls.",
+  "fixture": "../../tests/fixtures/buggy_web_app",
+  "expected_pages": 2,
+  "expected_findings": [
+    {"id": "fixture-console-error", "category": "console", "title_contains": "Browser console error", "evidence_contains": "BUGSCOUT_FIXTURE_CONSOLE_ERROR"},
+    {"id": "fixture-page-exception", "category": "javascript", "title_contains": "Uncaught page exception", "evidence_contains": "BUGSCOUT_FIXTURE_PAGE_ERROR"},
+    {"id": "fixture-unnamed-button", "category": "accessibility", "title_contains": "Button has no accessible name", "path_suffix": "/"},
+    {"id": "fixture-image-alt", "category": "accessibility", "title_contains": "Image is missing alternative text", "path_suffix": "/"},
+    {"id": "fixture-missing-image", "category": "resource", "title_contains": "Image resource failed to load", "path_suffix": "/"},
+    {"id": "fixture-responsive-overflow-desktop", "category": "responsive", "title_contains": "Horizontal overflow at desktop", "path_suffix": "/"},
+    {"id": "fixture-responsive-overflow-tablet", "category": "responsive", "title_contains": "Horizontal overflow at tablet", "path_suffix": "/"},
+    {"id": "fixture-responsive-overflow-mobile", "category": "responsive", "title_contains": "Horizontal overflow at mobile", "path_suffix": "/"}
+  ],
+  "negative_controls": [
+    {"id": "about-no-console-error", "category": "console", "title_contains": "Browser console error", "path_suffix": "/about.html"},
+    {"id": "about-no-page-exception", "category": "javascript", "title_contains": "Uncaught page exception", "path_suffix": "/about.html"},
+    {"id": "about-no-unnamed-button", "category": "accessibility", "title_contains": "Button has no accessible name", "path_suffix": "/about.html"},
+    {"id": "about-no-missing-alt", "category": "accessibility", "title_contains": "Image is missing alternative text", "path_suffix": "/about.html"}
+  ]
+}

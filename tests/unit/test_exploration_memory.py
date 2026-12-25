@@ -39,3 +39,12 @@ def test_memory_records_action_history_and_redacts_query_values(tmp_path):
     assert "secret" not in content
     assert len(memory.to_dict()["action_history"]) == 1
     assert memory.to_dict()["explored_element_count"] == 2
+
+
+def test_memory_normalizes_equivalent_whitespace():
+    memory = ExplorationMemory()
+    first = memory.record_page(_observation("http://127.0.0.1:8000/a", "Same", "One  two\nthree"))
+    second = memory.record_page(_observation("http://127.0.0.1:8000/b", "Same", "One\ttwo three"))
+
+    assert first["fingerprint"] == second["fingerprint"]
+    assert second["duplicate_state"] is True

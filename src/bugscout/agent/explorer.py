@@ -6,7 +6,7 @@ from collections import deque
 from pathlib import Path
 from urllib.parse import urldefrag, urlparse
 
-from bugscout.agent.contracts import CandidateLink
+from bugscout.agent.contracts import AgentAction, CandidateLink
 from bugscout.agent.memory import ExplorationMemory
 from bugscout.agent.planner import RuleBasedPlanner
 from bugscout.agent.policy import ActionPolicy
@@ -62,6 +62,8 @@ def explore_local_site(
     memory = ExplorationMemory()
     started = time.monotonic()
     stop_reason = "queue_exhausted"
+    depth_limit_reached = False
+    navigation_failures = 0
     root = Path(output_dir)
     root.mkdir(parents=True, exist_ok=True)
 
@@ -79,7 +81,46 @@ def explore_local_site(
         visited.add(url)
         page_index = len(pages) + 1
         page_dir = root / f"page-{page_index:02d}"
-        observation = BrowserController().inspect(url, page_dir)
+        try:
+            observation = BrowserController().inspect(url, page_dir)
+        except Exception as exc:
+            navigation_failures += 1
+            message = str(exc).strip() or type(exc).__name__
+            observation = {
+                "url": url,
+                "title": "",
+                "http_status": None,
+                "navigation_error": message[:1000],
+                "page": {"text": "", "links": [], "buttons": [], "images": []},
+                "console_errors": [],
+                "page_errors": [],
+                "failed_requests": [],
+                "screenshot": "",
+            }
+            state = memory.record_page(observation)
+            failure = {
+                "page": url,
+                "action": "inspect_page",
+                "policy": "navigation_failed",
+                "reason": message[:300],
+            }
+            decisions.append(failure)
+            memory.record_action(failure)
+            for finding in detect_findings(observation):
+                findings.setdefault(finding["id"], finding)
+            pages.append({
+                "url": url,
+                "title": "",
+                "depth": depth,
+                "state_fingerprint": state["fingerprint"],
+                "duplicate_state": state["duplicate_state"],
+                "screenshot": "",
+                "observation": observation,
+                "finding_ids": [item["id"] for item in detect_findings(observation)],
+                "navigation_failed": True,
+                "navigation_error": message[:1000],
+            })
+            continue
         state = memory.record_page(observation)
         page_findings = detect_findings(observation)
         for finding in page_findings:
@@ -110,9 +151,11 @@ def explore_local_site(
             continue
 
         links: list[CandidateLink] = []
+        seen_targets: set[str] = set()
         for index, item in enumerate(observation.get("page", {}).get("links", [])[:150]):
             target = urldefrag(str(item.get("href", "")))[0]
-            if target and _same_origin(target, origin):
+            if target and target not in seen_targets and _same_origin(target, origin):
+                seen_targets.add(target)
                 links.append(CandidateLink(
                     index=index,
                     text=str(item.get("text", ""))[:180],
@@ -120,62 +163,100 @@ def explore_local_site(
                 ))
         page_record["links_considered"] = len(links)
 
+        if depth >= policy.max_depth:
+            depth_limit_reached = True
+            decision = {
+                "page": observation["url"],
+                "action": "skip_depth_limit",
+                "policy": "depth_limit_reached",
+                "reason": f"Maximum navigation depth {policy.max_depth} reached.",
+            }
+            decisions.append(decision)
+            memory.record_action(decision)
+            continue
+
+        preferred: CandidateLink | None = None
         try:
+            planned = active_planner.choose(
+                observation["url"],
+                observation["title"],
+                links,
+                visited | (queued - visited),
+            )
+            if planned.action == "stop":
+                recorded = {
+                    "page": observation["url"], "action": "stop",
+                    "policy": "allowed_stop", "reason": planned.reason,
+                }
+                decisions.append(recorded)
+                memory.record_action(recorded)
+                continue
+            preferred = policy.authorize(planned, links, visited, queued, depth, len(pages))
+        except (ValueError, RuntimeError) as exc:
+            rejected = {
+                "page": observation["url"],
+                "action": "planner_rejected",
+                "policy": "rejected",
+                "reason": str(exc)[:300],
+            }
+            decisions.append(rejected)
+            memory.record_action(rejected)
+
+        ordered_links = ([preferred] if preferred is not None else []) + [
+            link for link in links if preferred is None or link.href != preferred.href
+        ]
+        for link in ordered_links:
             if time.monotonic() - started >= max_seconds:
                 stop_reason = "time_budget_exhausted"
                 break
             if len(decisions) >= max_actions:
                 stop_reason = "action_budget_exhausted"
                 break
-            action = active_planner.choose(
-                observation["url"],
-                observation["title"],
-                links,
-                visited | (queued - visited),
-            )
-            decision = {
-                "page": observation["url"],
-                "action": action.action,
-                "link_index": action.link_index,
-                "reason": action.reason,
-            }
-            if action.action == "stop":
-                recorded = {**decision, "policy": "allowed_stop"}
-                decisions.append(recorded)
-                memory.record_action(recorded)
-                stop_reason = "planner_stopped"
+            if len(pages) + len(queued - visited) >= max_pages:
                 break
-
-            selected = policy.authorize(action, links, visited, queued, depth, len(pages))
+            if link.href in visited or link.href in queued:
+                continue
+            try:
+                selected = policy.authorize(
+                    AgentAction("navigate_link", link.index, "Queue observed link"),
+                    links,
+                    visited,
+                    queued,
+                    depth,
+                    len(pages),
+                )
+            except ValueError as exc:
+                rejected = {
+                    "page": observation["url"], "target": link.href,
+                    "action": "navigate_link", "policy": "rejected",
+                    "reason": str(exc)[:300],
+                }
+                decisions.append(rejected)
+                memory.record_action(rejected)
+                continue
             if selected is None:
-                recorded = {**decision, "policy": "allowed_stop"}
-                decisions.append(recorded)
-                memory.record_action(recorded)
-                stop_reason = "planner_stopped"
-                break
+                continue
             queued.add(selected.href)
             queue.append((selected.href, depth + 1))
-            recorded = {**decision, "target": selected.href, "policy": "allowed"}
+            recorded = {
+                "page": observation["url"], "action": "navigate_link",
+                "link_index": selected.index, "target": selected.href,
+                "policy": "allowed", "reason": "Observed same-origin link queued for exploration.",
+            }
             decisions.append(recorded)
             memory.record_action(recorded)
-        except (ValueError, RuntimeError) as exc:
-            rejected = {
-                "page": observation["url"],
-                "policy": "rejected",
-                "reason": str(exc)[:300],
-            }
-            decisions.append(rejected)
-            memory.record_action(rejected)
-            stop_reason = "planner_or_policy_rejected"
-            break
 
     if len(pages) >= max_pages and queue:
         stop_reason = "page_budget_exhausted"
+    elif stop_reason == "queue_exhausted" and depth_limit_reached:
+        stop_reason = "depth_limit_reached"
     elapsed = round(time.monotonic() - started, 3)
     memory_path = memory.save(root / "memory.json")
     return {
         "start_url": start_url,
         "pages_visited": len(pages),
+        "successful_pages": len(pages) - navigation_failures,
+        "navigation_failures": navigation_failures,
         "page_budget": max_pages,
         "action_count": len(decisions),
         "action_budget": max_actions,

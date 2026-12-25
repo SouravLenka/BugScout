@@ -33,7 +33,7 @@ def classify_control(control: dict[str, Any]) -> dict[str, str]:
         return {"risk": "approval_required", "reason": "Action may submit data or change application state."}
     if control_type in {"submit", "image"}:
         return {"risk": "approval_required", "reason": "Submit-like controls are never activated automatically."}
-    if tag in {"input", "textarea", "select"} or control_type in {
+    if tag in {"button", "input", "textarea", "select"} or control_type in {
         "checkbox", "radio", "button", "file"
     } or role in {"button", "tab", "menuitem", "checkbox", "radio", "switch", "combobox"}:
         return {"risk": "approval_required", "reason": "Interactive state changes are disabled in inventory-only mode."}

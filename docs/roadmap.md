@@ -2,7 +2,7 @@
 
 ## Phase 1 — The Hands: Local Launch and Browser Inspection
 
-**Status:** Implemented and exercised by the Windows/Linux CI matrix, including a real Chromium smoke test.
+**Status:** Implemented and exercised by the Windows/Linux CI matrix, including a real Chromium smoke test. Reliability fixes and a report-scoring benchmark harness are included on the Phase 1 work branch; CI results are still required for branch acceptance.
 
 - [x] Bounded project metadata scanning and conservative startup proposals.
 - [x] Exact-command approval gate in the CLI.
@@ -15,9 +15,14 @@
 - [x] Run the suite on Windows and Linux and resolve platform-specific issues.
 - [x] Add an intentionally buggy local fixture and static-project launch proposal.
 - [x] Add an end-to-end browser smoke test that runs with installed Chromium.
+- [x] Queue every eligible observed same-origin link deterministically, subject to budgets.
+- [x] Record depth limits and continue the remaining queued pages.
+- [x] Record failed page navigations and continue the remaining queue.
+- [x] Use stable evidence-specific finding identities and normalize page whitespace in memory fingerprints.
+- [x] Add a controlled report benchmark with explicit expected defects and clean-page controls.
 - [ ] Further harden process-tree cleanup and readiness diagnostics on Windows.
 
-**Acceptance:** a supported fixture launches only after approval, becomes ready, is inspected locally, produces evidence, and is stopped even when inspection fails.
+**Acceptance:** a supported fixture launches only after approval, becomes ready, is inspected locally, produces evidence, is stopped even when inspection fails, and can be scored against a case file without claiming unmeasured accuracy.
 
 ## Phase 2 — The Brain: Constrained Autonomous Exploration
 

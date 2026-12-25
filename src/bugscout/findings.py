@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
@@ -21,6 +22,9 @@ _QUERY_SECRET = re.compile(
     r"(?i)([?&][a-z0-9_.-]+=)[^&#\s]+"
 )
 _BEARER = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+")
+_UUID = re.compile(r"(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b")
+_ISO_TIMESTAMP = re.compile(r"\b\d{4}-\d\d-\d\d[T ][\d:.+-]+Z?\b")
+_LONG_NUMBER = re.compile(r"\b\d{5,}\b")
 
 
 def safe_url(value: str) -> str:
@@ -67,8 +71,70 @@ def sanitize_payload(value: Any, key: str = "", depth: int = 0) -> Any:
     return str(value)[:500]
 
 
-def _finding_id(category: str, url: str, title: str) -> str:
-    digest = hashlib.sha256(f"{category}|{url}|{title}".encode("utf-8")).hexdigest()[:12]
+def _identity_text(value: Any) -> str:
+    text = sanitize_text(str(value or ""))
+    text = _UUID.sub("<uuid>", text)
+    text = _ISO_TIMESTAMP.sub("<timestamp>", text)
+    return _LONG_NUMBER.sub("<number>", text)[:1000]
+
+
+def _evidence_identity(evidence: Any) -> str:
+    """Select stable evidence fields that distinguish separate defects."""
+    if not isinstance(evidence, dict):
+        return ""
+    element = evidence.get("element")
+    if isinstance(element, dict):
+        fields = (
+            "selector", "element_id", "tag", "role", "type", "name", "id",
+            "aria_label", "aria_labelledby", "href", "src",
+        )
+        identity = {key: element[key] for key in fields if element.get(key) not in (None, "")}
+        if identity:
+            return json_identity(identity)
+    request = evidence.get("request")
+    if isinstance(request, dict):
+        request_url = _url_identity(str(request.get("url", "")))
+        failure = _identity_text(request.get("failure", ""))
+        if request_url or failure:
+            return json_identity({"request_url": request_url, "failure": failure})
+    for key in ("page_error", "console", "resource", "duplicate_ids", "viewport_check", "heading"):
+        if evidence.get(key) not in (None, "", [], {}):
+            return json_identity({key: evidence[key]})
+    return json_identity(evidence)
+
+
+def _url_identity(value: str) -> str:
+    """Retain a request's origin and path while dropping credentials and query data."""
+    try:
+        parts = urlsplit(value)
+        if parts.scheme not in {"http", "https"} or not parts.hostname:
+            return ""
+        host = parts.hostname.lower()
+        port = f":{parts.port}" if parts.port else ""
+        return urlunsplit((parts.scheme.lower(), host + port, parts.path or "/", "", ""))
+    except ValueError:
+        return ""
+
+
+def json_identity(value: Any) -> str:
+    """Serialize identity data after removing volatile and sensitive text."""
+    sanitized = sanitize_payload(value)
+
+    def normalize(item: Any) -> Any:
+        if isinstance(item, dict):
+            return {str(key): normalize(child) for key, child in sorted(item.items())}
+        if isinstance(item, list):
+            return [normalize(child) for child in item]
+        if isinstance(item, str):
+            return _identity_text(item)
+        return item
+
+    return json.dumps(normalize(sanitized), sort_keys=True, ensure_ascii=False)
+
+
+def finding_id(category: str, url: str, title: str, evidence: Any) -> str:
+    identity = _evidence_identity(evidence)
+    digest = hashlib.sha256(f"{category}|{url}|{title}|{identity}".encode("utf-8")).hexdigest()[:12]
     return f"BS-{digest.upper()}"
 
 
@@ -78,7 +144,7 @@ def normalize_findings(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]
     This validates evidence shape and provenance, not the underlying application behavior.
     Findings retain status observed_not_manually_verified until reproduced.
     """
-    grouped: dict[tuple[str, str, str], dict[str, Any]] = {}
+    grouped: dict[str, dict[str, Any]] = {}
     for candidate in candidates:
         if not isinstance(candidate, dict) or not REQUIRED_FIELDS.issubset(candidate):
             continue
@@ -96,12 +162,12 @@ def normalize_findings(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]
             or not expected or not actual or not isinstance(evidence, dict) or not evidence
         ):
             continue
-        key = (category, url, title)
+        key = finding_id(category, url, title, candidate.get("evidence"))
         if key in grouped:
             grouped[key]["occurrence_count"] += 1
             continue
         grouped[key] = {
-            "id": _finding_id(category, url, title),
+            "id": key,
             "category": category,
             "title": title,
             "severity": severity,

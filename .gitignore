@@ -26,6 +26,7 @@ secrets/
 reports/
 artifacts/
 bugscout-artifacts/
+benchmarks/results/
 screenshots/
 *.log
 
