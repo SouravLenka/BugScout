@@ -42,20 +42,48 @@ if ($currentHash -ne $installedHash) {
 
 Write-Host "BugScout is up to date." -ForegroundColor Green
 $bugscoutScripts = Join-Path $repoRoot ".venv\Scripts"
+$bugscoutExe = Join-Path $bugscoutScripts "bugscout.exe"
 
-# Make the short command available in every new PowerShell window without
-# requiring manual virtual-environment activation.
-$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-$userPathEntries = @($userPath -split ";" | Where-Object { $_ })
-if ($userPathEntries -notcontains $bugscoutScripts) {
-    $newUserPath = (@($userPathEntries) + $bugscoutScripts) -join ";"
-    [Environment]::SetEnvironmentVariable("Path", $newUserPath, "User")
-    Write-Host "Added BugScout to your user PATH." -ForegroundColor Green
-}
+# Make the command available immediately in this PowerShell session.
 if (($env:Path -split ";") -notcontains $bugscoutScripts) {
     $env:Path = "$bugscoutScripts;$env:Path"
 }
-$bugscoutExe = Join-Path $bugscoutScripts "bugscout.exe"
+
+# Persist the command for future windows. Some managed Windows setups deny
+# writes to the user environment registry key, so fall back to the PowerShell
+# profile rather than aborting the updater.
+$pathConfigured = $false
+try {
+    $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+    $userPathEntries = @($userPath -split ";" | Where-Object { $_ })
+    if ($userPathEntries -notcontains $bugscoutScripts) {
+        $newUserPath = (@($userPathEntries) + $bugscoutScripts) -join ";"
+        [Environment]::SetEnvironmentVariable("Path", $newUserPath, "User")
+        Write-Host "Added BugScout to your user PATH." -ForegroundColor Green
+    }
+    $pathConfigured = $true
+} catch {
+    Write-Warning "Windows denied the user PATH update. Trying a PowerShell profile command instead."
+}
+
+if (-not $pathConfigured) {
+    try {
+        $profilePath = $PROFILE.CurrentUserAllHosts
+        $profileDirectory = Split-Path -Parent $profilePath
+        if (-not (Test-Path $profileDirectory)) {
+            New-Item -ItemType Directory -Path $profileDirectory -Force | Out-Null
+        }
+        $profileContent = if (Test-Path $profilePath) { Get-Content $profilePath -Raw } else { "" }
+        if ($profileContent -notmatch "BUGSCOUT_GLOBAL_COMMAND") {
+            $escapedExe = $bugscoutExe.Replace("'", "''")
+            Add-Content -Path $profilePath -Value "`n# BUGSCOUT_GLOBAL_COMMAND`nfunction global:bugscout { & '$escapedExe' @args }`n"
+        }
+        Write-Host "Added the bugscout command to your PowerShell profile." -ForegroundColor Green
+    } catch {
+        Write-Warning "Could not update the PowerShell profile either. Use the full executable path for now: $bugscoutExe"
+    }
+}
+
 Write-Host ""
 Write-Host "Quick start:" -ForegroundColor Cyan
 Write-Host "  & `"$bugscoutExe`" --help"
