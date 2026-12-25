@@ -51,17 +51,37 @@ def detect_findings(observation: dict[str, Any]) -> list[dict[str, Any]]:
             f"Initial document response status was {status}.",
             {"http_status": status},
         ))
+    headings = page.get("headings", [])
+    h1_text = " ".join(
+        str(item.get("text", "")).casefold()
+        for item in headings if isinstance(item, dict) and item.get("level") == 1
+    )
+    page_text = str(page.get("text", "")).casefold()
+    if status == 404 or ("page not found" in h1_text and "404" in page_text):
+        findings.append(_finding(
+            "navigation", "Observed route renders a not-found page", "medium", "high", url,
+            "The navigated route displayed a 404 or explicit not-found page indicator.",
+            {"http_status": status, "h1": h1_text[:240]},
+            "Observed application links should lead to a supported page.",
+        ))
     for error in observation.get("page_errors", [])[:30]:
         findings.append(_finding(
             "javascript", "Uncaught page exception", "high", "high", url,
             str(error), {"page_error": str(error)},
         ))
+    blocked_external = bool(observation.get("blocked_external_requests"))
     for error in observation.get("console_errors", [])[:30]:
+        # Chromium emits this generic error after BugScout deliberately aborts an external request.
+        if blocked_external and "Failed to load resource: net::ERR_FAILED" in str(error.get("text", "")):
+            continue
         findings.append(_finding(
             "console", "Browser console error", "medium", "medium", url,
             str(error.get("text", "")), {"console": error},
         ))
     for request in observation.get("failed_requests", [])[:50]:
+        failure = str(request.get("failure", ""))
+        if any(marker in failure.casefold() for marker in ("err_aborted", "aborterror", "request was aborted")):
+            continue
         findings.append(_finding(
             "network", "Network request failed", "medium", "medium", url,
             str(request.get("failure") or "Request failed"), {"request": request},

@@ -125,20 +125,20 @@ class BrowserSession:
                 "and then: playwright install chromium"
             ) from exc
         self._playwright = sync_playwright().start()
-        self._browser = self._playwright.chromium.launch(headless=True)
-        self._context = self._browser.new_context(
-            viewport={"width": 1365, "height": 900}, accept_downloads=False,
-        )
-        self._page = self._context.new_page()
-        self._page.set_default_timeout(self.timeout_ms)
-        self._install_request_policy()
-        self._page.on(
-            "console",
-            lambda msg: self._console_errors.append({"type": msg.type, "text": msg.text[:1000]})
-            if msg.type == "error" else None,
-        )
-        self._page.on("pageerror", lambda error: self._page_errors.append(str(error)[:1000]))
-        self._page.on("requestfailed", self._on_failed_request)
+        try:
+            self._browser = self._playwright.chromium.launch(headless=True)
+            self._context = self._browser.new_context(
+                viewport={"width": 1365, "height": 900}, accept_downloads=False,
+            )
+            self._page = self._context.new_page()
+            self._page.set_default_timeout(self.timeout_ms)
+            self._install_request_policy()
+            self._page.on("console", self._on_console)
+            self._page.on("pageerror", lambda error: self._page_errors.append(str(error)[:1000]))
+            self._page.on("requestfailed", self._on_failed_request)
+        except Exception as exc:
+            self.__exit__(None, None, None)
+            raise RuntimeError("Could not initialize the Chromium browser session.") from exc
         return self
 
     def __exit__(self, *_args) -> None:
@@ -153,6 +153,17 @@ class BrowserSession:
                 if self._playwright is not None:
                     self._playwright.stop()
         self._page = self._context = self._browser = self._playwright = None
+
+    def _on_console(self, message) -> None:
+        if message.type != "error":
+            return
+        text = message.text[:1000]
+        if (
+            "Failed to load resource: net::ERR_FAILED" in text
+            and self._blocked_external_requests
+        ):
+            return
+        self._console_errors.append({"type": message.type, "text": text})
 
     def _require_page(self):
         if self._page is None:
@@ -218,10 +229,13 @@ class BrowserSession:
         method = request.method.upper()
         if (clean_url, method) in self._blocked_keys:
             return
+        failure = (request.failure or "")[:500]
+        if any(marker in failure.casefold() for marker in ("err_aborted", "aborterror", "request was aborted")):
+            return
         self._failed_requests.append({
             "url": clean_url,
             "method": method,
-            "failure": (request.failure or "")[:500],
+            "failure": failure,
         })
 
     def navigate(self, url: str) -> None:

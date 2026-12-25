@@ -10,6 +10,7 @@ BugScout is a local-first command-line tool for mapping and inspecting developer
 - Typed approval of the exact proposed command before application startup.
 - Managed local startup, readiness polling, captured process output, and cleanup.
 - Loopback-only Chromium inspection and deterministic breadth-first scheduling of observed same-origin links.
+- Explicit `--interactive` support for narrowly classified disclosure and ARIA tab controls; generic buttons, forms, authentication, destructive actions, uploads, downloads, and remote navigation stay unavailable.
 - Page, depth, action, and elapsed-time budgets; duplicate URL and page-state checks.
 - Browser console, page exception, request failure, accessibility heuristic, responsive overflow, and basic timing observations.
 - Optional local Ollama navigation planning. The deterministic policy remains responsible for origin and budget checks; no cloud model is required.
@@ -18,6 +19,8 @@ BugScout is a local-first command-line tool for mapping and inspecting developer
 - A controlled synthetic fixture and benchmark runner for scoring a generated report against explicit expected finding and clean-control signatures.
 
 Detection is heuristic. A clean report does not prove an application is defect-free. BugScout does not claim comprehensive WCAG conformance, visual regression coverage, authenticated workflow testing, or general-purpose benchmark accuracy.
+
+The final workflow was exercised against the designated demo application; see [Phase 6 release validation](docs/release-validation.md) for the run scope, observed seeded issues, safety checks, and limits.
 
 ## Requirements
 

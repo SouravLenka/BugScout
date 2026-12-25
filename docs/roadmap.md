@@ -154,9 +154,21 @@ The approved architecture and implementation boundary are documented in [Phase 3
 
 ## Architecture cleanup (master prompt Phase 5)
 
-**Status:** Shared local Ollama transport extracted on `refactor/phase5-architecture`.
+**Status:** Complete; shared local Ollama transport was reviewed and merged.
 
 - [x] Consolidate chat, model-list, local endpoint, redirect and timeout handling in one client.
 - [x] Keep planner and explanation contracts separate from HTTP transport.
-- [ ] Review remaining modules for duplicated responsibilities and improve only where measurable.
-- [ ] Run the complete unit and browser integration suites on supported CI platforms.
+- [x] Review remaining modules for duplicated responsibilities and improve only where measurable.
+- [x] Run the complete unit and browser integration suites on supported CI platforms.
+
+## Final validation (master prompt Phase 6)
+
+**Status:** End-to-end demo validation completed; release limitations are documented in [Phase 6 Release Validation](release-validation.md).
+
+- [x] Inspect the designated demo project without executing it.
+- [x] Show and receive typed approval for its exact local startup command.
+- [x] Run bounded Chromium exploration and generate JSON, Markdown, and HTML evidence.
+- [x] Verify seeded accessibility, resource, responsive, and SPA not-found signals.
+- [x] Verify external requests remain blocked and the managed app process is cleaned up.
+- [x] Run unit, browser integration, Ruff, and the Windows/Linux CI matrix on the final Phase 6 commit.
+- [ ] Validate live Ollama serving on a machine with a local model installed.

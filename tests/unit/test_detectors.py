@@ -93,3 +93,33 @@ def test_blocked_external_images_are_not_reported_as_broken_local_resources():
         }],
     }
     assert not any(item["category"] == "resource" for item in detect_findings(observation))
+
+
+def test_intentional_request_abort_and_blocked_external_console_noise_are_suppressed():
+    observation = {
+        "url": "http://127.0.0.1:8000/",
+        "console_errors": [{"type": "error", "text": "Failed to load resource: net::ERR_FAILED"}],
+        "blocked_external_requests": [{"url": "https://fonts.example.test/font.woff2"}],
+        "failed_requests": [{"url": "http://127.0.0.1:8000/api", "failure": "net::ERR_ABORTED"}],
+        "page": {},
+    }
+    assert not detect_findings(observation)
+
+
+def test_non_abort_request_failures_are_still_reported():
+    observation = {
+        "url": "http://127.0.0.1:8000/",
+        "failed_requests": [{"url": "http://127.0.0.1:8000/api", "failure": "connection refused"}],
+        "page": {},
+    }
+    assert any(item["category"] == "network" for item in detect_findings(observation))
+
+
+def test_explicit_spa_not_found_page_is_reported_even_with_http_200():
+    observation = {
+        "url": "http://127.0.0.1:8000/missing-page", "http_status": 200,
+        "page": {"text": "404 Page not found. This route does not exist.",
+                 "headings": [{"level": 1, "text": "Page not found"}]},
+    }
+    findings = detect_findings(observation)
+    assert any(item["title"] == "Observed route renders a not-found page" for item in findings)
