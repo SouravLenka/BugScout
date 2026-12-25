@@ -5,7 +5,7 @@ import time
 from collections import deque
 from pathlib import Path
 from typing import Callable
-from urllib.parse import urldefrag, urlparse
+from urllib.parse import urlparse
 
 from bugscout.agent.contracts import AgentAction, CandidateLink, InteractionAction
 from bugscout.agent.memory import ExplorationMemory
@@ -23,6 +23,12 @@ def _same_origin(candidate: str, origin: tuple[str, str, int]) -> bool:
     except ValueError:
         return False
     return (parsed.scheme, parsed.hostname or "", port) == origin
+
+
+def _canonical_url(value: str) -> str:
+    """Drop fragments and give an origin-only URL its explicit root path."""
+    parsed = urlparse(value)
+    return parsed._replace(path=parsed.path or "/", fragment="").geturl()
 
 
 def explore_local_site(
@@ -57,6 +63,7 @@ def explore_local_site(
         raise ValueError("Invalid local application port.") from exc
 
     origin = (start.scheme, start.hostname, start_port)
+    start_url = _canonical_url(start_url)
     if interactive:
         return _explore_interactive(
             start_url, output_dir, origin, max_pages, max_actions, max_seconds,
@@ -64,7 +71,6 @@ def explore_local_site(
         )
     policy = ActionPolicy(origin, max_pages=max_pages, max_depth=3)
     active_planner = planner or RuleBasedPlanner()
-    start_url = urldefrag(start_url)[0]
     queue = deque([(start_url, 0)])
     queued = {start_url}
     visited: set[str] = set()
@@ -170,7 +176,7 @@ def explore_local_site(
         links: list[CandidateLink] = []
         seen_targets: set[str] = set()
         for index, item in enumerate(observation.get("page", {}).get("links", [])[:150]):
-            target = urldefrag(str(item.get("href", "")))[0]
+            target = _canonical_url(str(item.get("href", ""))) if item.get("href") else ""
             if target and target not in seen_targets and _same_origin(target, origin):
                 seen_targets.add(target)
                 links.append(CandidateLink(
@@ -402,7 +408,7 @@ def _explore_interactive(start_url, output_dir, origin, max_pages, max_actions,
                 on_page(record)
             links = []
             for i, item in enumerate(record["observation"].get("page", {}).get("links", [])[:150]):
-                target = urldefrag(str(item.get("href", "")))[0]
+                target = _canonical_url(str(item.get("href", ""))) if item.get("href") else ""
                 if target and _same_origin(target, origin) and target not in {x.href for x in links}:
                     links.append(CandidateLink(i, str(item.get("text", ""))[:180], target))
             if depth >= policy.max_depth:
