@@ -1,6 +1,6 @@
 import pytest
 
-from bugscout.agent.interaction import build_interaction_inventory, classify_control
+from bugscout.interaction import build_interaction_inventory, classify_control
 
 
 @pytest.mark.parametrize(
