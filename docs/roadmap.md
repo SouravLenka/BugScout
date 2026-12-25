@@ -151,3 +151,12 @@ The approved architecture and implementation boundary are documented in [Phase 3
 - [x] Keep model prose separate from deterministic evidence, severity and status.
 - [x] Preserve deterministic findings when a model request fails or returns invalid output.
 - [x] Add report rendering and tests for output escaping and fallback behavior.
+
+## Architecture cleanup (master prompt Phase 5)
+
+**Status:** Shared local Ollama transport extracted on `refactor/phase5-architecture`.
+
+- [x] Consolidate chat, model-list, local endpoint, redirect and timeout handling in one client.
+- [x] Keep planner and explanation contracts separate from HTTP transport.
+- [ ] Review remaining modules for duplicated responsibilities and improve only where measurable.
+- [ ] Run the complete unit and browser integration suites on supported CI platforms.

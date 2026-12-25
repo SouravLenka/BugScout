@@ -8,23 +8,12 @@ import os
 import shutil
 import subprocess
 import sys
-import urllib.error
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 from bugscout.project_analyzer import ProjectAnalyzer, correlate_runtime_url
 from bugscout.findings import normalize_findings
-
-
-class _LocalOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, request, response, code, message, headers, new_url):
-        target = urlparse(new_url)
-        if target.scheme == "http" and target.hostname in {"127.0.0.1", "localhost", "::1"}:
-            return super().redirect_request(request, response, code, message, headers, new_url)
-        return None
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -165,20 +154,12 @@ def _environment_checks() -> list[tuple[str, bool, str]]:
 
 def _ollama_check(model: str, timeout: float = 2.0) -> tuple[bool, str]:
     """Check the local Ollama tags endpoint without following remote redirects."""
-    request = urllib.request.Request("http://127.0.0.1:11434/api/tags")
+    from bugscout.agent.ollama_client import LocalOllamaError, OllamaClient
+
     try:
-        opener = urllib.request.build_opener(_LocalOnlyRedirectHandler())
-        with opener.open(request, timeout=timeout) as response:
-            payload = json.loads(response.read(1_000_000))
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        names = OllamaClient(model, timeout=timeout).model_names()
+    except (LocalOllamaError, ValueError) as exc:
         return False, f"local Ollama service unavailable ({type(exc).__name__})"
-    if not isinstance(payload, dict) or not isinstance(payload.get("models", []), list):
-        return False, "local Ollama returned an unexpected response"
-    names = {
-        str(item.get("name", ""))
-        for item in payload["models"]
-        if isinstance(item, dict)
-    }
     if not names:
         return False, "service is running, but no local models are installed"
     if model not in names and not any(name.split(":", 1)[0] == model.split(":", 1)[0] for name in names):

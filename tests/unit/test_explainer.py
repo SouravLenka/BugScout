@@ -9,6 +9,7 @@ from bugscout.agent.explainer import (
     OllamaExplainer,
     add_explanations,
 )
+from bugscout.agent.ollama_client import OllamaClient
 
 
 EXPLANATION = {
@@ -80,6 +81,15 @@ def test_ollama_rejects_remote_endpoint_and_invalid_model_output(monkeypatch):
     monkeypatch.setattr("urllib.request.build_opener", lambda *_args: Opener())
     with pytest.raises(ExplanationError):
         OllamaExplainer("model").explain({})
+
+
+def test_shared_ollama_client_enforces_local_endpoint_and_timeout_bounds():
+    with pytest.raises(ValueError):
+        OllamaClient("model", "http://example.com:11434/api/chat")
+    with pytest.raises(ValueError):
+        OllamaClient("model", "http://127.0.0.1:11434/api/chat?token=x")
+    with pytest.raises(ValueError):
+        OllamaClient("model", timeout=0)
 
 
 def test_explanation_failure_preserves_deterministic_finding():
