@@ -110,6 +110,7 @@ An AI explanation is not proof. Reports must preserve the raw evidence behind ea
 | `detectors` | Functional, runtime, accessibility, visual and performance checks | 1, 5, 6 |
 | `findings` | Normalize, validate, deduplicate and score findings | 5 |
 | `agent.explainer` | Optional loopback Ollama explanations under a strict text-only contract | 4 |
+| `agent.ollama_client` | Shared loopback-only HTTP transport, bounded JSON responses and timeouts | 5 |
 | `reporting` | JSON/Markdown/HTML output and evidence links | 1, 5 |
 | `storage` | Session state and finding persistence | 1, 3, 5 |
 | `api` / `dashboard` | Optional local UI and session management | Later |

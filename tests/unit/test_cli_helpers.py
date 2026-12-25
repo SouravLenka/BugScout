@@ -86,7 +86,10 @@ def test_ollama_check_is_local_and_validates_selected_model(monkeypatch):
             assert timeout == 2.0
             return Response()
 
-    monkeypatch.setattr("bugscout.cli.urllib.request.build_opener", lambda *_handlers: Opener())
+    monkeypatch.setattr(
+        "bugscout.agent.ollama_client.urllib.request.build_opener",
+        lambda *_handlers: Opener(),
+    )
 
     assert _ollama_check("qwen2.5:3b") == (True, "service is running; model 'qwen2.5:3b' is available")
     assert _ollama_check("missing:latest")[0] is False

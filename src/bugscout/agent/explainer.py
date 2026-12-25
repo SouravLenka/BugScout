@@ -2,13 +2,11 @@
 from __future__ import annotations
 
 import json
-import urllib.error
-import urllib.request
 from dataclasses import asdict, dataclass
 from typing import Any
-from urllib.parse import urlparse
 
 from bugscout.findings import sanitize_payload
+from bugscout.agent.ollama_client import LocalOllamaError, OllamaClient
 
 
 @dataclass(frozen=True)
@@ -41,14 +39,6 @@ class ExplanationError(RuntimeError):
     """A local explanation could not be obtained or validated."""
 
 
-class _LocalRedirectHandler(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, request, response, code, message, headers, new_url):
-        parsed = urlparse(new_url)
-        if parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost", "::1"}:
-            return super().redirect_request(request, response, code, message, headers, new_url)
-        return None
-
-
 class OllamaExplainer:
     """Ask a loopback Ollama model to explain evidence without changing it."""
 
@@ -58,19 +48,7 @@ class OllamaExplainer:
         endpoint: str = "http://127.0.0.1:11434/api/chat",
         timeout: float = 10.0,
     ):
-        parsed = urlparse(endpoint)
-        if (
-            not model or len(model) > 100
-            or parsed.scheme != "http"
-            or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
-            or parsed.username is not None or parsed.password is not None
-        ):
-            raise ValueError("Ollama explanations require a model and local HTTP endpoint.")
-        if not 0.1 <= timeout <= 60:
-            raise ValueError("Ollama explanation timeout must be between 0.1 and 60 seconds.")
-        self.model = model
-        self.endpoint = endpoint
-        self.timeout = timeout
+        self.client = OllamaClient(model, endpoint, timeout)
 
     def explain(self, finding: dict[str, Any]) -> FindingExplanation:
         """Return validated explanatory text based only on sanitized finding data."""
@@ -88,34 +66,15 @@ class OllamaExplainer:
             "800 characters: summary, technical_explanation, potential_impact, possible_root_cause, "
             "suggested_fix, uncertainty. Use 'Unknown from the available evidence.' when needed."
         )
-        payload = {
-            "model": self.model,
-            "stream": False,
-            "format": "json",
-            "options": {"temperature": 0},
-            "messages": [
+        try:
+            content = self.client.chat([
                 {"role": "system", "content": system},
                 {"role": "user", "content": user_content},
-            ],
-        }
-        request = urllib.request.Request(
-            self.endpoint,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            opener = urllib.request.build_opener(_LocalRedirectHandler())
-            with opener.open(request, timeout=self.timeout) as response:
-                result = json.loads(response.read(64_000))
-            content = result.get("message", {}).get("content") if isinstance(result, dict) else None
-            if not isinstance(content, str):
-                raise ValueError("Missing model content.")
+            ])
             explanation = FindingExplanation.from_dict(json.loads(content))
             # Apply the same text sanitizer used by reports before attaching model prose.
             return FindingExplanation.from_dict(sanitize_payload(asdict(explanation)))
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError,
-                TypeError, ValueError) as exc:
+        except (LocalOllamaError, json.JSONDecodeError, TypeError, ValueError) as exc:
             raise ExplanationError("Local Ollama explanation was unavailable or invalid.") from exc
 
 
