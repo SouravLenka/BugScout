@@ -61,22 +61,26 @@ It fast-forwards the current Git branch and compares the pyproject.toml hash wit
 
 ### Open a dedicated BugScout shell
 
-After BugScout is installed, run this from PowerShell:
+Run the updater once after cloning or updating BugScout:
 
 ```powershell
-& "C:\path\to\BugScout\.venv\Scripts\bugscout.exe" --activate
+.\update.ps1
 ```
 
-BugScout opens a **new PowerShell window** with its virtual environment activated. The original PowerShell window stays unchanged. In the new window, the short `bugscout` command is available:
+The updater adds BugScout's `.venv\Scripts` directory to your **user PATH**. If Windows blocks that change, it installs a `bugscout` function in your current-user PowerShell profile instead. Either way, the short command is available from new PowerShell windows and any working directory. Then run:
+
+```powershell
+bugscout --activate
+```
+
+BugScout opens a **separate Windows PowerShell window** in the BugScout repository with its virtual environment activated. The original terminal stays unchanged. In the new window, use commands such as:
 
 ```powershell
 bugscout --help
+bugscout "C:\path\to\your\web-app"
 ```
 
-This command currently supports Windows PowerShell and PowerShell 7 on Windows.
-
-
-You do **not** need to add BugScout permanently to your Windows PATH.
+The PATH update applies automatically to new PowerShell windows. The updater also adds the path to its current session. This command supports Windows PowerShell and PowerShell 7 on Windows.
 
 ### Option A: Run with the full executable path (recommended)
 
