@@ -170,5 +170,5 @@ The approved architecture and implementation boundary are documented in [Phase 3
 - [x] Run bounded Chromium exploration and generate JSON, Markdown, and HTML evidence.
 - [x] Verify seeded accessibility, resource, responsive, and SPA not-found signals.
 - [x] Verify external requests remain blocked and the managed app process is cleaned up.
-- [ ] Run unit, browser integration, Ruff, and the Windows/Linux CI matrix on the final Phase 6 commit.
+- [x] Run unit, browser integration, Ruff, and the Windows/Linux CI matrix on the final Phase 6 commit.
 - [ ] Validate live Ollama serving on a machine with a local model installed.
