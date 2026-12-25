@@ -42,6 +42,15 @@ class ExplorationMemory:
                 _stable_text(button.get("text") or button.get("aria_label"))
                 for button in page.get("buttons", [])
             ),
+            "interaction_inventory": sorted(
+                (
+                    str(item.get("element_id", "")),
+                    str(item.get("risk", "")),
+                    str(item.get("aria_expanded", "")),
+                    str(item.get("aria_selected", "")),
+                )
+                for item in observation.get("interaction_inventory", [])
+            ),
         }
         encoded = json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")
         return hashlib.sha256(encoded).hexdigest()

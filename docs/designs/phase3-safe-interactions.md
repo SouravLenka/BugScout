@@ -1,6 +1,6 @@
 # Phase 3 Design: Safe Interactive Testing
 
-**Status: proposed for approval. No interaction engine implementation is included in this design change.**
+**Status: approved and implemented in Phase 3.**
 
 ## Goal
 
@@ -93,3 +93,11 @@ Reports should distinguish `proposed`, `allowed`, `blocked`, `executed`, `state_
 ## Acceptance boundary
 
 The first implementation may activate only well-classified disclosure toggles and ARIA tabs behind `--interactive`. It must preserve all current navigation and startup protections. No form entry or submission, generic clicking, authentication, destructive action, upload, download, or remote navigation is part of this design.
+
+## Implemented behavior
+
+- `BrowserSession` keeps one Chromium context open for an interactive exploration and filters requests to exact-origin GET only.
+- `--interactive` enables only observed disclosure and ARIA tab candidates. `--max-interactions` bounds attempts from 0 to 20; each element is attempted at most once per page.
+- Each action is authorized from the current inventory, revalidated in the live DOM, executed, then followed by a fresh observation.
+- JSON and Markdown reports record interaction counts and outcomes, plus blocked request details. Default runs remain read-only with respect to UI controls.
+- Local Chromium integration verifies a disclosure click can reveal content while a POST triggered by that click is stopped before reaching the local server.

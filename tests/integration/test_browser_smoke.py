@@ -4,6 +4,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
 from bugscout.browser import BrowserController
+from bugscout.agent.contracts import InteractionAction
+from bugscout.browser import BrowserSession
+from bugscout.agent.policy import ActionPolicy
 from bugscout.detectors import detect_findings
 
 
@@ -60,6 +63,49 @@ def test_real_chromium_inspection_captures_evidence(tmp_path):
         assert any(item["title"] == "Button has no accessible name" for item in findings)
         assert any(item["title"] == "Image is missing alternative text" for item in findings)
         assert any(item["title"] == "Horizontal overflow at mobile viewport" for item in findings)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_persistent_session_executes_safe_disclosure_and_blocks_post(tmp_path):
+    class InteractiveHandler(FixtureHandler):
+        posts = 0
+
+        def do_GET(self):
+            body = b'''<!doctype html><title>Interactive fixture</title>
+            <button id="details" type="button" aria-expanded="false" aria-controls="panel"
+             onclick="document.querySelector('#panel').hidden=false;fetch('/mutate',{method:'POST'})">Details</button>
+            <section id="panel" hidden>Revealed content</section>'''
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self):
+            type(self).posts += 1
+            self.send_response(204)
+            self.end_headers()
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), InteractiveHandler)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        with BrowserSession(url, timeout_ms=5000) as session:
+            before = session.inspect(url, tmp_path)
+            item = next(x for x in before["interaction_inventory"] if x.get("interaction_kind") == "toggle_disclosure")
+            action = InteractionAction("toggle_disclosure", item["element_id"], "test")
+            policy = ActionPolicy(("http", "127.0.0.1", server.server_port), 1)
+            approved = policy.authorize_interaction(action, before["interaction_inventory"], set(), 0, 1)
+            result = session.execute(action, approved)
+            after = session.observe(tmp_path, filename="after.png", capture_responsive=False)
+        assert result["executed"]
+        assert "Revealed content" in after["page"]["text"]
+        assert result["blocked_non_get_requests"]
+        assert InteractiveHandler.posts == 0
     finally:
         server.shutdown()
         server.server_close()
