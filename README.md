@@ -67,7 +67,7 @@ Run the updater once after cloning or updating BugScout:
 .\update.ps1
 ```
 
-The updater adds BugScout's `.venv\Scripts` directory to your **user PATH**, so the short command is available from any new PowerShell window and any working directory. Then run:
+The updater adds BugScout's `.venv\Scripts` directory to your **user PATH**. If Windows blocks that change, it installs a `bugscout` function in your current-user PowerShell profile instead. Either way, the short command is available from new PowerShell windows and any working directory. Then run:
 
 ```powershell
 bugscout --activate
