@@ -41,7 +41,21 @@ if ($currentHash -ne $installedHash) {
 }
 
 Write-Host "BugScout is up to date." -ForegroundColor Green
-$bugscoutExe = Join-Path $repoRoot ".venv\Scripts\bugscout.exe"
+$bugscoutScripts = Join-Path $repoRoot ".venv\Scripts"
+
+# Make the short command available in every new PowerShell window without
+# requiring manual virtual-environment activation.
+$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+$userPathEntries = @($userPath -split ";" | Where-Object { $_ })
+if ($userPathEntries -notcontains $bugscoutScripts) {
+    $newUserPath = (@($userPathEntries) + $bugscoutScripts) -join ";"
+    [Environment]::SetEnvironmentVariable("Path", $newUserPath, "User")
+    Write-Host "Added BugScout to your user PATH." -ForegroundColor Green
+}
+if (($env:Path -split ";") -notcontains $bugscoutScripts) {
+    $env:Path = "$bugscoutScripts;$env:Path"
+}
+$bugscoutExe = Join-Path $bugscoutScripts "bugscout.exe"
 Write-Host ""
 Write-Host "Quick start:" -ForegroundColor Cyan
 Write-Host "  & `"$bugscoutExe`" --help"
