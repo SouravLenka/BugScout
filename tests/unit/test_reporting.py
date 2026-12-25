@@ -132,3 +132,24 @@ def test_report_includes_project_session_summary_and_escapes_untrusted_content(t
     assert "Affected URLs" in html
     assert "&lt;script&gt;" in html
     assert "<script>alert(1)</script>" not in html
+
+
+def test_report_renders_optional_model_explanation_as_untrusted_escaped_text(tmp_path):
+    finding = {
+        "id": "BS-1", "title": "Observed request failure", "severity": "medium",
+        "category": "network", "confidence": "high", "status": "observed_not_manually_verified",
+        "url": "http://127.0.0.1:8000/", "expected": "Request succeeds", "actual": "Request failed",
+        "evidence": {"request": {"url": "http://127.0.0.1:8000/api/data"}},
+        "ai_explanation": {
+            "summary": "The request failed.", "technical_explanation": "Observed <b>failure</b>.",
+            "potential_impact": "A feature may not load.", "possible_root_cause": "Unknown.",
+            "suggested_fix": "Inspect the request handler.", "uncertainty": "Root cause is not proven.",
+        },
+    }
+    observation = {"session": {"explanations_added": 1, "explanation_failures": 0}}
+    write_report(observation, [finding], tmp_path)
+    markdown = (tmp_path / "report.md").read_text(encoding="utf-8")
+    html = (tmp_path / "report.html").read_text(encoding="utf-8")
+    assert "Optional local model explanation" in markdown
+    assert "Observed &lt;b&gt;failure&lt;/b&gt;." in html
+    assert "Observed <b>failure</b>." not in html

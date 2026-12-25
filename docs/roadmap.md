@@ -141,3 +141,13 @@ The approved architecture and implementation boundary are documented in [Phase 3
 - [x] Add a local browser safety regression test for disclosure interaction and blocked POST requests.
 
 **Phase 3 boundary:** only well-classified disclosure and ARIA tab controls can be activated. No field entry, form submission, generic clicking, authentication, upload, download or remote navigation is performed.
+
+## Local Ollama explanations (master prompt Phase 4)
+
+**Status:** Implementation in review on `feature/phase4-local-ollama`.
+
+- [x] Keep model use optional and local to loopback Ollama.
+- [x] Validate a strict six-field explanation contract and bound each field.
+- [x] Keep model prose separate from deterministic evidence, severity and status.
+- [x] Preserve deterministic findings when a model request fails or returns invalid output.
+- [x] Add report rendering and tests for output escaping and fallback behavior.
