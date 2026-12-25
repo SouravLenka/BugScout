@@ -2,7 +2,7 @@
 
 ## Phase 1 — The Hands: Local Launch and Browser Inspection
 
-**Status:** Core foundation implemented; local execution tests and cross-platform validation still required.
+**Status:** Implemented and exercised by the Windows/Linux CI matrix, including a real Chromium smoke test.
 
 - [x] Bounded project metadata scanning and conservative startup proposals.
 - [x] Exact-command approval gate in the CLI.
@@ -12,10 +12,10 @@
 - [x] Screenshot, page structure and browser telemetry JSON evidence.
 - [x] Unit test coverage for approval and local-target policy.
 - [x] CI workflow for pytest and Ruff.
-- [ ] Run the suite on Windows and Linux and resolve platform-specific issues.
+- [x] Run the suite on Windows and Linux and resolve platform-specific issues.
 - [x] Add an intentionally buggy local fixture and static-project launch proposal.
-- [ ] Add an end-to-end browser smoke test that runs with installed Chromium.
-- [ ] Improve process-tree cleanup and readiness diagnostics on Windows.
+- [x] Add an end-to-end browser smoke test that runs with installed Chromium.
+- [ ] Further harden process-tree cleanup and readiness diagnostics on Windows.
 
 **Acceptance:** a supported fixture launches only after approval, becomes ready, is inspected locally, produces evidence, and is stopped even when inspection fails.
 
@@ -112,3 +112,21 @@
 **First-release acceptance:** a developer-approved local app can be inspected with bounded Chromium navigation, receive deterministic runtime/accessibility/responsive observations, and produce sanitized JSON/Markdown/HTML reports with screenshot and source references. CI exercises the browser path on Windows and Linux.
 
 **Release boundary:** BugScout does not claim comprehensive WCAG conformance, visual regression coverage, authenticated workflow testing, or confirmed reproduction of every finding. Those remain explicit follow-on milestones.
+
+## Phase 7 — Safe Interactive Testing
+
+**Status:** Milestone 7A implemented on a feature branch: bounded interactive-element inventory and conservative risk classification. No controls are activated in this milestone.
+
+- [x] Discover visible links, buttons, form fields and control metadata from the DOM.
+- [x] Build a bounded, deduplicated interaction inventory with selectors and accessible labels where available.
+- [x] Classify controls as navigation candidates, approval required, blocked, or observe only.
+- [x] Keep destructive and externally consequential label patterns blocked.
+- [x] Add deterministic unit tests for classification and inventory bounds.
+- [ ] Add a policy-authorized, read-only menu/tab/accordion interaction adapter with fresh observation after each action.
+- [ ] Add explicit approval gates for state-changing controls and authentication boundaries.
+- [ ] Add synthetic form values with submission disabled by default.
+- [ ] Extend memory and reports with proposed, approved, blocked and verified interaction events.
+- [ ] Add deterministic and local Ollama action planning with strict typed contracts and fallback.
+- [ ] Add seeded interactive fixtures and end-to-end safety regression tests.
+
+**Milestone 7A boundary:** inventory and risk classification only. No click, fill, select, submit, upload, download or other state-changing browser action is performed. Classification is a conservative hint, not proof that a control is safe.
