@@ -2,17 +2,29 @@
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import json
 import os
 import shutil
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from bugscout.project_analyzer import ProjectAnalyzer, correlate_runtime_url
 from bugscout.findings import normalize_findings
+
+
+class _LocalOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        target = urlparse(new_url)
+        if target.scheme == "http" and target.hostname in {"127.0.0.1", "localhost", "::1"}:
+            return super().redirect_request(request, response, code, message, headers, new_url)
+        return None
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -33,6 +45,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--activate",
         action="store_true",
         help="Open a new PowerShell window with the BugScout environment activated (Windows)",
+    )
+    parser.add_argument(
+        "--check-environment", action="store_true",
+        help="Check Python, Playwright, and the Chromium installation",
+    )
+    parser.add_argument(
+        "--check-ollama", action="store_true",
+        help="Check the local Ollama service and selected model, then exit",
     )
     parser.add_argument("project", nargs="?", default=".", help="Path to the project directory")
     parser.add_argument("--json", action="store_true", help="Print the project manifest as JSON")
@@ -113,6 +133,79 @@ def _approval_granted(response: str) -> bool:
     return response.strip().casefold() == "yes"
 
 
+def _environment_checks() -> list[tuple[str, bool, str]]:
+    checks = [(
+        "Python",
+        sys.version_info >= (3, 11),
+        f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro} (requires 3.11+)",
+    )]
+    try:
+        version = importlib.metadata.version("playwright")
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as playwright:
+            executable = Path(playwright.chromium.executable_path)
+        checks.append(("Playwright", True, f"{version} installed"))
+        checks.append((
+            "Chromium",
+            executable.is_file(),
+            f"{'installed' if executable.is_file() else 'missing'} at {executable}",
+        ))
+    except Exception as exc:
+        checks.extend([
+            ("Playwright", False, f"unavailable: {type(exc).__name__}"),
+            ("Chromium", False, "cannot check until Playwright is installed"),
+        ])
+    return checks
+
+
+def _ollama_check(model: str, timeout: float = 2.0) -> tuple[bool, str]:
+    """Check the local Ollama tags endpoint without following remote redirects."""
+    request = urllib.request.Request("http://127.0.0.1:11434/api/tags")
+    try:
+        opener = urllib.request.build_opener(_LocalOnlyRedirectHandler())
+        with opener.open(request, timeout=timeout) as response:
+            payload = json.loads(response.read(1_000_000))
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        return False, f"local Ollama service unavailable ({type(exc).__name__})"
+    if not isinstance(payload, dict) or not isinstance(payload.get("models", []), list):
+        return False, "local Ollama returned an unexpected response"
+    names = {
+        str(item.get("name", ""))
+        for item in payload["models"]
+        if isinstance(item, dict)
+    }
+    if not names:
+        return False, "service is running, but no local models are installed"
+    if model not in names and not any(name.split(":", 1)[0] == model.split(":", 1)[0] for name in names):
+        return False, f"service is running, but model '{model}' is not installed"
+    return True, f"service is running; model '{model}' is available"
+
+
+def _run_environment_checks(check_environment: bool, check_ollama: bool, model: str) -> int:
+    """Print requested environment checks and return a nonzero status on failure."""
+    failed = False
+    if check_environment:
+        print("Environment requirements")
+        for label, passed, detail in _environment_checks():
+            print(f"  {'OK' if passed else 'MISSING'} {label}: {detail}")
+            failed |= not passed
+    if check_ollama:
+        print("Local Ollama")
+        passed, detail = _ollama_check(model)
+        print(f"  {'OK' if passed else 'UNAVAILABLE'} {detail}")
+        failed |= not passed
+    return 1 if failed else 0
+
+
+def _print_page_progress(page: dict[str, Any], page_number: int, page_budget: int) -> None:
+    state = "navigation failed" if page.get("navigation_failed") else "inspected"
+    print(
+        f"Page {page_number}/{page_budget} {state}: "
+        f"{page.get('url', '')} ({len(page.get('finding_ids', []))} finding(s))"
+    )
+
+
 def _print_findings(findings: list[dict[str, Any]], report_markdown: Path) -> None:
     """Print a concise, point-wise triage summary with a route to full evidence."""
     print("\nBasic findings")
@@ -134,6 +227,7 @@ def _print_findings(findings: list[dict[str, Any]], report_markdown: Path) -> No
     print("\nDetailed report")
     print(f"  Markdown: {report_markdown}")
     print(f"  JSON:     {report_markdown.with_suffix('.json')}")
+    print(f"  HTML:     {report_markdown.with_suffix('.html')}")
     print("  Open the Markdown report for expected vs. actual behavior and evidence.")
 
 
@@ -147,6 +241,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(raw_args)
     if args.activate:
         return _open_activated_shell()
+    if args.check_environment or args.check_ollama:
+        return _run_environment_checks(args.check_environment, args.check_ollama, args.model)
     try:
         manifest = ProjectAnalyzer().inspect(Path(args.project))
     except (OSError, ValueError) as exc:
@@ -217,7 +313,8 @@ def main(argv: list[str] | None = None) -> int:
     from bugscout.agent.planner import OllamaPlanner
     from bugscout.reporting import write_report
 
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    run_started_at = datetime.now(timezone.utc)
+    stamp = run_started_at.strftime("%Y%m%dT%H%M%SZ")
     output = Path(args.output).expanduser().resolve() / stamp
     app = None
     try:
@@ -228,6 +325,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Application did not become ready. Check: {log_path}", file=sys.stderr)
             return 3
         planner = OllamaPlanner(args.model) if args.planner == "ollama" else None
+        print(f"Application ready: {app.base_url}")
+        print("Browser: launching headless Chromium")
+        page_count = 0
+
+        def report_page_progress(page: dict[str, Any]) -> None:
+            nonlocal page_count
+            page_count += 1
+            _print_page_progress(page, page_count, args.max_pages)
+
         exploration = explore_local_site(
             app.base_url,
             output,
@@ -235,6 +341,7 @@ def main(argv: list[str] | None = None) -> int:
             planner=planner,
             max_actions=args.max_actions,
             max_seconds=args.max_seconds,
+            on_page=report_page_progress,
         )
         observations = [item["observation"] for item in exploration["pages"]]
         page_by_url = {}
@@ -252,6 +359,23 @@ def main(argv: list[str] | None = None) -> int:
         findings = normalize_findings(exploration["findings"])
         summary = {
             "url": app.base_url,
+            "project": {
+                "name": manifest.project_name,
+                "root": manifest.root,
+                "type": manifest.project_type,
+                "frameworks": manifest.frameworks,
+                "languages": manifest.languages,
+            },
+            "session": {
+                "run_id": stamp,
+                "started_at": run_started_at.isoformat(),
+                "planner": args.planner,
+                "model": args.model if args.planner == "ollama" else None,
+                "page_budget": exploration["page_budget"],
+                "action_budget": exploration["action_budget"],
+                "time_budget_seconds": exploration["time_budget_seconds"],
+                "stop_reason": exploration["stop_reason"],
+            },
             "project_map": {
                 "routes": manifest.routes,
                 "forms": manifest.forms,
@@ -291,6 +415,7 @@ def main(argv: list[str] | None = None) -> int:
             ],
         }
         report_json, report_markdown = write_report(summary, findings, output)
+        print("Testing complete.")
         print(f"\nStart URL: {app.base_url}")
         print(f"Pages explored: {exploration['pages_visited']} / {exploration['page_budget']}")
         print(f"Planner: {args.planner}")

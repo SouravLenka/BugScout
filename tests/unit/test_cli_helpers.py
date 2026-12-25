@@ -51,3 +51,49 @@ def test_cli_imports_project_source_correlation():
     from bugscout.project_analyzer import correlate_runtime_url
 
     assert callable(correlate_runtime_url)
+
+
+def test_environment_check_reports_missing_chromium(monkeypatch, capsys):
+    from bugscout.cli import _run_environment_checks
+
+    monkeypatch.setattr("bugscout.cli._environment_checks", lambda: [
+        ("Python", True, "3.12 (requires 3.11+)"),
+        ("Playwright", True, "1.50 installed"),
+        ("Chromium", False, "missing at C:/browser.exe"),
+    ])
+
+    assert _run_environment_checks(True, False, "qwen2.5:3b") == 1
+    assert "MISSING Chromium" in capsys.readouterr().out
+
+
+def test_ollama_check_is_local_and_validates_selected_model(monkeypatch):
+    import json
+    from bugscout.cli import _ollama_check
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self, _limit):
+            return json.dumps({"models": [{"name": "qwen2.5:3b"}]}).encode()
+
+    class Opener:
+        def open(self, request, timeout):
+            assert request.full_url == "http://127.0.0.1:11434/api/tags"
+            assert timeout == 2.0
+            return Response()
+
+    monkeypatch.setattr("bugscout.cli.urllib.request.build_opener", lambda *_handlers: Opener())
+
+    assert _ollama_check("qwen2.5:3b") == (True, "service is running; model 'qwen2.5:3b' is available")
+    assert _ollama_check("missing:latest")[0] is False
+
+
+def test_page_progress_prints_inspection_and_finding_count(capsys):
+    from bugscout.cli import _print_page_progress
+
+    _print_page_progress({"url": "http://127.0.0.1:8000/", "finding_ids": ["a", "b"]}, 1, 5)
+    assert "Page 1/5 inspected" in capsys.readouterr().out

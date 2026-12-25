@@ -53,6 +53,12 @@ bugscout "C:\path\to\your\web-app"
 bugscout "C:\path\to\your\web-app" --json
 ```
 
+Check the local Python, Playwright, and Chromium setup:
+
+```powershell
+bugscout --check-environment
+```
+
 Launch and inspect a project. BugScout prints the proposed command and asks you to type `YES` before it starts the project:
 
 ```powershell
@@ -68,11 +74,37 @@ bugscout . --launch --url http://127.0.0.1:5173 --planner ollama --model qwen2.5
 
 The default output directory is `bugscout-artifacts/<UTC timestamp>/`. It contains application logs when launched by BugScout, page screenshots and observation files, exploration memory, and `report.json`, `report.md`, and `report.html`.
 
+The terminal prints a short status line after each inspected page. Open `report.html` in a browser for the session summary, severity counts, affected URLs, findings, reproduction details when available, and screenshot links. `report.json` is suitable for tooling; `report.md` is convenient for review in source control.
+
 The included fixture can be inspected without adding a web framework:
 
 ```powershell
 bugscout tests/fixtures/buggy_web_app --launch --url http://127.0.0.1:8000
 ```
+
+## Optional local Ollama planner
+
+Install Ollama using the [official download page](https://ollama.com/download), then make a local model available. For the default example model, run:
+
+```powershell
+ollama run qwen2.5:3b
+```
+
+In another terminal, check that Ollama and the selected local model are available, then choose it for a BugScout run:
+
+```powershell
+bugscout --check-ollama --model qwen2.5:3b
+bugscout . --launch --url http://127.0.0.1:5173 --planner ollama --model qwen2.5:3b
+```
+
+Ollama is used only for navigation planning. Its output remains subject to deterministic same-origin and budget policy checks. If Ollama is unavailable, use the default `--planner rule` mode; BugScout’s inspection and report pipeline does not need a model. See the [Ollama quickstart](https://docs.ollama.com/quickstart) for installation and local model setup.
+
+## Troubleshooting
+
+- If `--check-environment` reports Chromium missing, run `playwright install chromium` in the BugScout environment.
+- If the app does not become ready, inspect the run’s `application.log` and confirm `--url` uses the port from the printed startup proposal.
+- If `--check-ollama` cannot reach the service, start Ollama locally and confirm the selected model is available.
+- BugScout does not install the selected project’s dependencies. Install them yourself, then rerun the printed proposal.
 
 ## Benchmark a report
 

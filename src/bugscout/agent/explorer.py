@@ -4,6 +4,7 @@ from __future__ import annotations
 import time
 from collections import deque
 from pathlib import Path
+from typing import Callable
 from urllib.parse import urldefrag, urlparse
 
 from bugscout.agent.contracts import AgentAction, CandidateLink
@@ -30,6 +31,7 @@ def explore_local_site(
     planner=None,
     max_actions: int = 20,
     max_seconds: float = 120.0,
+    on_page: Callable[[dict], None] | None = None,
 ) -> dict:
     """Explore observed same-origin links with URL/state deduplication and bounded history."""
     if not 1 <= max_pages <= 10:
@@ -120,6 +122,8 @@ def explore_local_site(
                 "navigation_failed": True,
                 "navigation_error": message[:1000],
             })
+            if on_page is not None:
+                on_page(pages[-1])
             continue
         state = memory.record_page(observation)
         page_findings = detect_findings(observation)
@@ -135,8 +139,11 @@ def explore_local_site(
             "screenshot": f"page-{page_index:02d}/{observation['screenshot']}",
             "observation": observation,
             "finding_ids": [item["id"] for item in page_findings],
+            "navigation_failed": False,
         }
         pages.append(page_record)
+        if on_page is not None:
+            on_page(page_record)
 
         # A repeated visual/structural state is recorded as evidence, but not expanded again.
         if state["duplicate_state"]:
