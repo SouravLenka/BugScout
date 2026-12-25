@@ -70,7 +70,8 @@ def _open_activated_shell() -> int:
         print("BugScout: --activate is currently supported on Windows only.", file=sys.stderr)
         return 2
 
-    activate_script = Path(sys.prefix) / "Scripts" / "Activate.ps1"
+    venv_root = Path(sys.prefix).resolve()
+    activate_script = venv_root / "Scripts" / "Activate.ps1"
     if not activate_script.is_file():
         print(
             "BugScout: could not find the virtual environment activation script at "
@@ -93,8 +94,8 @@ def _open_activated_shell() -> int:
     new_console = getattr(subprocess, "CREATE_NEW_CONSOLE", 0x00000010)
     try:
         subprocess.Popen(
-            [shell, "-NoExit", "-Command", command],
-            cwd=str(Path(sys.prefix).parent),
+            [shell, "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", command],
+            cwd=str(venv_root.parent),
             env=child_env,
             creationflags=new_console,
         )
