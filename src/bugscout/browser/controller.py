@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from bugscout.findings import sanitize_payload
-from bugscout.agent.interaction import build_interaction_inventory
+from bugscout.interaction import build_interaction_inventory
 
 
 class BrowserController:
