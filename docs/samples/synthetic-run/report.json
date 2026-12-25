@@ -1,0 +1,37 @@
+{
+  "schema_version": 2,
+  "observation": {
+    "url": "http://127.0.0.1:8000/",
+    "title": "Synthetic sample page",
+    "pages_visited": 1,
+    "successful_pages": 1,
+    "navigation_failures": 0,
+    "elapsed_seconds": 1.25,
+    "time_budget_seconds": 30,
+    "stop_reason": "queue_exhausted",
+    "pages": [],
+    "decisions": [],
+    "sample_data": true
+  },
+  "findings": [
+    {
+      "id": "BS-76F96477E8CA",
+      "category": "accessibility",
+      "title": "Button has no accessible name",
+      "severity": "low",
+      "confidence": "high",
+      "url": "http://127.0.0.1:8000/",
+      "expected": "Every interactive button should expose a programmatic accessible name.",
+      "actual": "Synthetic example: a visible button has no text or accessible label.",
+      "evidence": {
+        "element": {
+          "selector": "main > button:nth-of-type(1)",
+          "tag": "button"
+        }
+      },
+      "status": "observed_not_manually_verified",
+      "occurrence_count": 1
+    }
+  ],
+  "finding_status_note": "Findings are evidence-backed observations, not manually reproduced defects."
+}

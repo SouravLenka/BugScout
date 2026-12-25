@@ -31,7 +31,7 @@ flowchart TD
     REPORT --> DEV
 ```
 
-The diagram describes the target architecture. Phase 1 implements only the project inspection, approval, process runner, browser controller, basic observations and local evidence output.
+The diagram describes the target architecture. The current CLI, project analyzer, environment runner, browser controller, bounded explorer, local planner adapter, deterministic detectors, finding normalizer, and JSON/Markdown/HTML report writer are implemented. Dashboard, persistence across separate runs, broad finding validation, and additional browser engines remain future work.
 
 ## 3. Runtime flow
 

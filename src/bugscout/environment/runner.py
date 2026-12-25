@@ -119,6 +119,10 @@ class EnvironmentRunner:
         try:
             if os.name == "nt":
                 subprocess.run(["taskkill", "/PID", str(app.process.pid), "/T", "/F"], capture_output=True, check=False)
+                # taskkill may be unavailable or denied in restricted Windows
+                # environments; always retain a direct-child cleanup fallback.
+                if app.process.poll() is None:
+                    app.process.kill()
             else:
                 os.killpg(app.process.pid, signal.SIGTERM)
                 try:

@@ -61,3 +61,44 @@ def test_sanitizes_sensitive_keys_and_url_values():
 def test_rejects_non_loopback_finding_urls():
     candidate = _candidate("https://example.com/login")
     assert normalize_findings([candidate]) == []
+
+
+def test_keeps_distinct_elements_and_errors_separate_but_groups_repeats():
+    first = _candidate()
+    first["category"] = "accessibility"
+    first["title"] = "Button has no accessible name"
+    first["actual"] = "An unnamed button was observed."
+    first["evidence"] = {"element": {"selector": "main > button:nth-of-type(1)", "tag": "button"}}
+    second = {**first, "evidence": {"element": {"selector": "main > button:nth-of-type(2)", "tag": "button"}}}
+    repeated = {**first, "url": "http://127.0.0.1:8000/profile?session=other"}
+
+    findings = normalize_findings([first, second, repeated])
+
+    assert len(findings) == 2
+    assert sorted(item["occurrence_count"] for item in findings) == [1, 2]
+    assert len({item["id"] for item in findings}) == 2
+
+
+def test_distinguishes_errors_and_ignores_volatile_error_values():
+    base = _candidate()
+    first = {**base, "evidence": {"page_error": "TypeError: request 123456 failed at 2025-01-01T12:00:00Z"}}
+    repeated = {**base, "evidence": {"page_error": "TypeError: request 987654 failed at 2026-02-02T13:00:00Z"}}
+    different = {**base, "evidence": {"page_error": "ReferenceError: missing function"}}
+
+    findings = normalize_findings([first, repeated, different])
+
+    assert len(findings) == 2
+    assert sorted(item["occurrence_count"] for item in findings) == [1, 2]
+
+
+def test_distinguishes_failed_request_paths_without_retaining_query_values():
+    first = _candidate()
+    first["category"] = "network"
+    first["title"] = "Network request failed"
+    first["evidence"] = {"request": {"url": "https://api.example.test/a?token=secret", "failure": "timeout"}}
+    second = {**first, "evidence": {"request": {"url": "https://api.example.test/b?token=another", "failure": "timeout"}}}
+
+    findings = normalize_findings([first, second])
+
+    assert len(findings) == 2
+    assert "secret" not in repr(findings)

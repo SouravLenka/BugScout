@@ -46,7 +46,7 @@ def test_explorer_records_and_rejects_invalid_planner_target(tmp_path, monkeypat
             return AgentAction("navigate_link", 99, "invented index")
 
     result = explore_local_site("http://127.0.0.1:8000/", tmp_path, planner=InvalidPlanner())
-    assert result["pages_visited"] == 1
+    assert result["pages_visited"] == 2
     assert result["decisions"][0]["policy"] == "rejected"
     assert "not observed" in result["decisions"][0]["reason"]
 
@@ -87,3 +87,84 @@ def test_explorer_writes_per_run_memory(tmp_path, monkeypatch):
     assert memory_file.exists()
     assert len(result["memory"]["visited_urls"]) == 2
     assert len(result["memory"]["action_history"]) >= 1
+
+
+def test_explorer_queues_every_unique_observed_same_origin_link(tmp_path, monkeypatch):
+    class MultiLinkBrowser:
+        def inspect(self, url, output_dir):
+            output_dir.mkdir(parents=True, exist_ok=True)
+            path = url.rsplit("/", 1)[-1] or "home"
+            links = [] if path in {"a", "b", "c"} else [
+                {"text": "A", "href": "http://127.0.0.1:8000/a"},
+                {"text": "B", "href": "http://127.0.0.1:8000/b"},
+                {"text": "A duplicate", "href": "http://127.0.0.1:8000/a#top"},
+                {"text": "External", "href": "https://example.com/"},
+                {"text": "C", "href": "http://127.0.0.1:8000/c"},
+            ]
+            return {
+                "url": url, "title": path, "http_status": 200,
+                "page": {"text": path, "links": links, "buttons": [], "images": []},
+                "console_errors": [], "page_errors": [], "failed_requests": [], "screenshot": "page.png",
+            }
+
+    monkeypatch.setattr("bugscout.agent.explorer.BrowserController", MultiLinkBrowser)
+    result = explore_local_site("http://127.0.0.1:8000/", tmp_path, max_pages=5)
+
+    assert result["pages_visited"] == 4
+    assert {page["url"] for page in result["pages"]} == {
+        "http://127.0.0.1:8000/",
+        "http://127.0.0.1:8000/a",
+        "http://127.0.0.1:8000/b",
+        "http://127.0.0.1:8000/c",
+    }
+    assert result["stop_reason"] == "queue_exhausted"
+
+
+def test_explorer_records_depth_limit_and_continues_queued_pages(tmp_path, monkeypatch):
+    class DepthBrowser:
+        def inspect(self, url, output_dir):
+            output_dir.mkdir(parents=True, exist_ok=True)
+            segment = url.rsplit("/", 1)[-1]
+            path = f"/{segment}" if segment else "/"
+            depth = int(path[2:]) if path.startswith("/d") and path[2:].isdigit() else 0
+            links = []
+            if depth < 4:
+                links.append({"text": f"Next {depth}", "href": f"http://127.0.0.1:8000/d{depth + 1}"})
+            if url.endswith("/d1"):
+                links.append({"text": "Side", "href": "http://127.0.0.1:8000/side"})
+            return {
+                "url": url, "title": url, "http_status": 200,
+                "page": {"text": url, "links": links, "buttons": [], "images": []},
+                "console_errors": [], "page_errors": [], "failed_requests": [], "screenshot": "page.png",
+            }
+
+    monkeypatch.setattr("bugscout.agent.explorer.BrowserController", DepthBrowser)
+    result = explore_local_site("http://127.0.0.1:8000/", tmp_path, max_pages=10)
+
+    assert "http://127.0.0.1:8000/side" in result["visited_urls"]
+    assert result["stop_reason"] == "depth_limit_reached"
+    assert any(item["policy"] == "depth_limit_reached" for item in result["decisions"])
+
+
+def test_navigation_failure_is_reported_and_other_queued_pages_continue(tmp_path, monkeypatch):
+    class FlakyBrowser:
+        def inspect(self, url, output_dir):
+            if url.endswith("/bad"):
+                raise TimeoutError("navigation timeout")
+            output_dir.mkdir(parents=True, exist_ok=True)
+            links = [] if url.endswith("/good") else [
+                {"text": "Bad", "href": "http://127.0.0.1:8000/bad"},
+                {"text": "Good", "href": "http://127.0.0.1:8000/good"},
+            ]
+            return {
+                "url": url, "title": "Page", "http_status": 200,
+                "page": {"text": url, "links": links, "buttons": [], "images": []},
+                "console_errors": [], "page_errors": [], "failed_requests": [], "screenshot": "page.png",
+            }
+
+    monkeypatch.setattr("bugscout.agent.explorer.BrowserController", FlakyBrowser)
+    result = explore_local_site("http://127.0.0.1:8000/", tmp_path, max_pages=5)
+
+    assert result["navigation_failures"] == 1
+    assert "http://127.0.0.1:8000/good" in result["visited_urls"]
+    assert any(item["category"] == "navigation" for item in result["findings"])

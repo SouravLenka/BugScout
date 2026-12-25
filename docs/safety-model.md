@@ -28,7 +28,7 @@ BugScout runs code and interacts with web applications. A selected repository mu
 - Prefer an isolated environment/container in a later hardening milestone.
 
 ### Browser actions
-- Begin with observational navigation only.
+- Use observational inspection and observed-link GET navigation only.
 - Keep the initial target restricted to loopback/local addresses.
 - Do not submit forms, upload files, download executables, delete data, make purchases, send messages or trigger other irreversible side effects.
 - Block or pause on external navigation unless explicitly permitted.
@@ -49,13 +49,14 @@ BugScout runs code and interacts with web applications. A selected repository mu
 - Avoid including full page dumps when a concise excerpt is sufficient.
 - Make it clear which findings are confirmed and which are hypotheses.
 
-## Initial Phase 1 policy
+## Current Phase 1 policy
 
 Phase 1 should:
 - Accept only a developer-selected project directory.
 - Ask for approval before running the proposed startup command.
 - Accept only localhost/127.0.0.1 application URLs.
-- Inspect the initial page without clicking interactive controls or submitting forms.
+- Inspect pages and queue observed same-origin links without clicking interactive controls or submitting forms.
+- Enforce page, navigation-depth, action, and elapsed-time budgets. Record an individual page navigation failure and continue the remaining queue where possible.
 - Store evidence in a local reports directory.
 - Stop the managed process when the session ends.
 

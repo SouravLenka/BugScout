@@ -15,7 +15,7 @@ def _safe_url(value: str) -> str:
 
 
 def _stable_text(value: object) -> str:
-    return re.sub(r"\\s+", " ", str(value or "")).strip()[:12000]
+    return re.sub(r"\s+", " ", str(value or "")).strip()[:12000]
 
 
 class ExplorationMemory:
