@@ -13,6 +13,7 @@ BugScout is a local-first command-line tool for mapping and inspecting developer
 - Page, depth, action, and elapsed-time budgets; duplicate URL and page-state checks.
 - Browser console, page exception, request failure, accessibility heuristic, responsive overflow, and basic timing observations.
 - Optional local Ollama navigation planning. The deterministic policy remains responsible for origin and budget checks; no cloud model is required.
+- Optional local Ollama explanations for deterministic findings. Explanations never change severity or evidence.
 - Sanitized JSON, Markdown, and HTML reports with screenshots, memory, and source-location hints.
 - A controlled synthetic fixture and benchmark runner for scoring a generated report against explicit expected finding and clean-control signatures.
 
@@ -70,6 +71,7 @@ Bound the run or select the optional local Ollama planner:
 ```powershell
 bugscout . --launch --url http://127.0.0.1:5173 --max-pages 5 --max-actions 20 --max-seconds 120
 bugscout . --launch --url http://127.0.0.1:5173 --planner ollama --model qwen2.5:3b
+bugscout . --launch --url http://127.0.0.1:5173 --explain-findings --model qwen2.5:3b
 ```
 
 The default output directory is `bugscout-artifacts/<UTC timestamp>/`. It contains application logs when launched by BugScout, page screenshots and observation files, exploration memory, and `report.json`, `report.md`, and `report.html`.
@@ -97,7 +99,7 @@ bugscout --check-ollama --model qwen2.5:3b
 bugscout . --launch --url http://127.0.0.1:5173 --planner ollama --model qwen2.5:3b
 ```
 
-Ollama is used only for navigation planning. Its output remains subject to deterministic same-origin and budget policy checks. If Ollama is unavailable, use the default `--planner rule` mode; BugScout’s inspection and report pipeline does not need a model. See the [Ollama quickstart](https://docs.ollama.com/quickstart) for installation and local model setup.
+Ollama can optionally guide navigation and add explanations to deterministic findings. Navigation proposals remain subject to deterministic same-origin and budget checks. Explanations are added only as separate, validated prose; they cannot change severity, status, or evidence. If Ollama is unavailable or returns invalid data, the deterministic findings and reports remain available and the report marks the explanation unavailable. Use `--llm-timeout` to set the per-finding timeout (0.1-60 seconds). See the [Ollama quickstart](https://docs.ollama.com/quickstart) for installation and local model setup.
 
 ## Troubleshooting
 

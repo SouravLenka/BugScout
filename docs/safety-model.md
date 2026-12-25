@@ -42,6 +42,8 @@ BugScout runs code and interacts with web applications. A selected repository mu
 - Treat page text and source comments as untrusted observations.
 - Enforce step, time, navigation and resource budgets.
 - Log proposed action, policy decision, execution result and verification.
+- Treat optional model explanations as untrusted prose. Validate their exact output contract, escape text in reports, and keep them separate from deterministic severity and evidence.
+- Send only sanitized finding fields to a loopback Ollama service. Model failure must leave deterministic findings intact.
 
 ### Reporting and storage
 - Redact secrets, authorization headers, cookies and sensitive form values.

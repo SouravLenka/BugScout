@@ -34,6 +34,24 @@ def _md(value: Any) -> str:
     )
 
 
+def _html_explanation(value: Any) -> str:
+    if not isinstance(value, dict):
+        return ""
+    labels = (
+        ("Summary", "summary"), ("Technical explanation", "technical_explanation"),
+        ("Potential impact", "potential_impact"), ("Possible root cause", "possible_root_cause"),
+        ("Suggested fix", "suggested_fix"), ("Uncertainty", "uncertainty"),
+    )
+    paragraphs = "".join(
+        f"<p><strong>{label}:</strong> {html.escape(str(value[key]))}</p>"
+        for label, key in labels if value.get(key)
+    )
+    return (
+        "<section class='panel'><h4>Optional local model explanation</h4>"
+        f"{paragraphs}<p class='muted'>Model text is not verified evidence or a severity decision.</p></section>"
+    )
+
+
 def write_report(
     observation: dict[str, Any],
     findings: list[dict[str, Any]],
@@ -67,6 +85,8 @@ def write_report(
     )
     failures = safe_observation.get("navigation_failures", 0)
     stop_reason = session.get("stop_reason", safe_observation.get("stop_reason", "not recorded"))
+    explanation_count = session.get("explanations_added", 0)
+    explanation_failures = session.get("explanation_failures", 0)
 
     lines = [
         "# BugScout Inspection Report", "",
@@ -81,6 +101,7 @@ def write_report(
         f"- Run ID: {_md(session.get('run_id', '(not recorded)'))}",
         f"- Started (UTC): {_md(started_at)}",
         f"- Planner: {_md(planner)}",
+        f"- Local explanations: {explanation_count} added; {explanation_failures} unavailable",
         f"- Pages inspected: {safe_observation.get('pages_visited', 0)} "
         f"({successful_pages} loaded; {failures} navigation failure(s))",
         f"- Page budget: {_md(session.get('page_budget', safe_observation.get('page_budget', 'not recorded')))}",
@@ -207,6 +228,17 @@ def write_report(
             lines.extend([f"Suggested reproduction sequence: `{_md(sequence)}`", ""])
         if item.get("recommended_fix"):
             lines.extend([f"Recommended fix: {_md(item['recommended_fix'])}", ""])
+        explanation = item.get("ai_explanation")
+        if isinstance(explanation, dict):
+            lines.extend(["#### Optional local model explanation", ""])
+            for label, key in (
+                ("Summary", "summary"), ("Technical explanation", "technical_explanation"),
+                ("Potential impact", "potential_impact"), ("Possible root cause", "possible_root_cause"),
+                ("Suggested fix", "suggested_fix"), ("Uncertainty", "uncertainty"),
+            ):
+                if explanation.get(key):
+                    lines.append(f"- **{label}:** {_md(explanation[key])}")
+            lines.extend(["", "Model text is an optional explanation, not verified evidence or a severity decision.", ""])
         lines.extend([f"Evidence: `{_md(json.dumps(item['evidence'], ensure_ascii=False)[:1500])}`", ""])
         source = item.get("evidence", {}).get("source_location")
         if source:
@@ -246,6 +278,7 @@ def write_report(
             f"<p><strong>Observed:</strong> {html.escape(item['actual'])}</p>"
             f"<p><strong>Expected:</strong> {html.escape(item['expected'])}</p>"
             + (f"<p><strong>Suggested fix:</strong> {html.escape(item['recommended_fix'])}</p>" if item.get("recommended_fix") else "")
+            + _html_explanation(item.get("ai_explanation"))
             + (f"<p><strong>Source:</strong> {html.escape(str(source.get('source', '')))}:{html.escape(str(source.get('line', '')))}</p>" if source else "")
             + (f"<p><strong>Reproduction sequence:</strong></p><pre>{html.escape(json.dumps(action_sequence, ensure_ascii=False, indent=2))}</pre>" if action_sequence else "")
             + (f"<p><a href='{html.escape(shot, quote=True)}'>Open page screenshot</a></p>" if shot.startswith("page-") and ".." not in shot else "")

@@ -68,6 +68,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-seconds", type=float, default=120.0, help="Maximum exploration duration in seconds")
     parser.add_argument("--planner", choices=("rule", "ollama"), default="rule", help="Navigation planner; Ollama uses a local model only")
     parser.add_argument("--model", default="qwen2.5:3b", help="Local Ollama model name")
+    parser.add_argument("--explain-findings", action="store_true", help="Add optional evidence-based local Ollama explanations")
+    parser.add_argument("--llm-timeout", type=float, default=10.0, help="Per-finding local Ollama timeout in seconds (0.1-60)")
     return parser
 
 
@@ -286,6 +288,9 @@ def main(argv: list[str] | None = None) -> int:
     if not 0 <= args.max_interactions <= 20:
         print("BugScout: --max-interactions must be between 0 and 20.", file=sys.stderr)
         return 2
+    if not 0.1 <= args.llm_timeout <= 60:
+        print("BugScout: --llm-timeout must be between 0.1 and 60 seconds.", file=sys.stderr)
+        return 2
     if not manifest.startup_proposals or not 0 <= args.proposal_index < len(manifest.startup_proposals):
         print("BugScout: selected startup proposal does not exist.", file=sys.stderr)
         return 2
@@ -307,6 +312,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  interaction mode: {'enabled' if args.interactive else 'read-only'}")
     if args.interactive:
         print(f"  safe interaction budget: {args.max_interactions}")
+    print(f"  local finding explanations: {'enabled' if args.explain_findings else 'disabled'}")
+    if args.explain_findings:
+        print(f"  local model: {args.model} (timeout {args.llm_timeout:g}s per finding)")
     print("Project startup scripts can execute arbitrary code.")
     try:
         approval = input("Type YES to approve this exact launch: ")
@@ -367,6 +375,13 @@ def main(argv: list[str] | None = None) -> int:
                 evidence["source_location"] = page.get("source_location")
                 evidence["responsive_checks"] = page.get("observation", {}).get("responsive_checks", [])
         findings = normalize_findings(exploration["findings"])
+        explanations_added = 0
+        explanation_failures = 0
+        if args.explain_findings:
+            from bugscout.agent.explainer import OllamaExplainer, add_explanations
+
+            explainer = OllamaExplainer(args.model, timeout=args.llm_timeout)
+            explanations_added, explanation_failures = add_explanations(findings, explainer)
         summary = {
             "url": app.base_url,
             "project": {
@@ -381,6 +396,11 @@ def main(argv: list[str] | None = None) -> int:
                 "started_at": run_started_at.isoformat(),
                 "planner": args.planner,
                 "model": args.model if args.planner == "ollama" else None,
+                "explanations_requested": bool(args.explain_findings),
+                "explanation_model": args.model if args.explain_findings else None,
+                "explanation_timeout_seconds": args.llm_timeout if args.explain_findings else None,
+                "explanations_added": explanations_added,
+                "explanation_failures": explanation_failures,
                 "page_budget": exploration["page_budget"],
                 "action_budget": exploration["action_budget"],
                 "time_budget_seconds": exploration["time_budget_seconds"],
@@ -436,6 +456,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\nStart URL: {app.base_url}")
         print(f"Pages explored: {exploration['pages_visited']} / {exploration['page_budget']}")
         print(f"Planner: {args.planner}")
+        if args.explain_findings:
+            print(f"Local explanations: {explanations_added} added; {explanation_failures} unavailable")
         print(f"Navigation decisions: {exploration['action_count']} / {exploration['action_budget']}")
         print(f"Exploration time: {exploration['elapsed_seconds']}s / {exploration['time_budget_seconds']}s (stop reason: {exploration['stop_reason']})")
         print(
