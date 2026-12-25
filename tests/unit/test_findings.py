@@ -102,3 +102,15 @@ def test_distinguishes_failed_request_paths_without_retaining_query_values():
 
     assert len(findings) == 2
     assert "secret" not in repr(findings)
+
+
+def test_preserves_sanitized_recommendation_and_reproduction_sequence():
+    candidate = _candidate()
+    candidate["recommended_fix"] = "Add a stable accessible label. token=hidden-value"
+    candidate["action_sequence"] = [{"action": "navigate_link", "target": "http://127.0.0.1:8000/?token=private"}]
+
+    finding = normalize_findings([candidate])[0]
+
+    assert "Add a stable accessible label." in finding["recommended_fix"]
+    assert "hidden-value" not in finding["recommended_fix"]
+    assert finding["action_sequence"][0]["target"] == "http://127.0.0.1:8000/"

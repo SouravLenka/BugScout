@@ -3,6 +3,25 @@
   "observation": {
     "url": "http://127.0.0.1:8000/",
     "title": "Synthetic sample page",
+    "project": {
+      "name": "Synthetic demo app",
+      "root": "./synthetic-demo",
+      "type": "web",
+      "frameworks": [
+        "Vite"
+      ],
+      "languages": [
+        "JavaScript"
+      ]
+    },
+    "session": {
+      "run_id": "synthetic-run-001",
+      "started_at": "2025-01-01T12:00:00+00:00",
+      "planner": "rule",
+      "page_budget": 3,
+      "action_budget": 10,
+      "stop_reason": "queue_exhausted"
+    },
     "pages_visited": 1,
     "successful_pages": 1,
     "navigation_failures": 0,
@@ -11,7 +30,31 @@
     "stop_reason": "queue_exhausted",
     "pages": [],
     "decisions": [],
-    "sample_data": true
+    "sample_data": true,
+    "responsive_checks": [
+      {
+        "url": "http://127.0.0.1:8000/",
+        "checks": [
+          {
+            "profile": "mobile",
+            "width": 390,
+            "document_width": 390,
+            "horizontal_overflow": false
+          }
+        ]
+      }
+    ],
+    "performance": [
+      {
+        "url": "http://127.0.0.1:8000/",
+        "metrics": {
+          "dom_content_loaded_ms": 180,
+          "load_event_ms": 240,
+          "transfer_size_bytes": 8400,
+          "resource_count": 5
+        }
+      }
+    ]
   },
   "findings": [
     {
@@ -30,8 +73,32 @@
         }
       },
       "status": "observed_not_manually_verified",
-      "occurrence_count": 1
+      "occurrence_count": 1,
+      "recommended_fix": "Provide an accessible label that describes the button action.",
+      "action_sequence": [
+        {
+          "action": "[REDACTED_URL]",
+          "page": "http://127.0.0.1:8000/"
+        }
+      ]
     }
   ],
+  "summary": {
+    "finding_count": 1,
+    "severity_counts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 1,
+      "info": 0,
+      "unknown": 0
+    },
+    "category_counts": {
+      "accessibility": 1
+    },
+    "affected_urls": [
+      "http://127.0.0.1:8000/"
+    ]
+  },
   "finding_status_note": "Findings are evidence-backed observations, not manually reproduced defects."
 }

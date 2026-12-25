@@ -168,3 +168,28 @@ def test_navigation_failure_is_reported_and_other_queued_pages_continue(tmp_path
     assert result["navigation_failures"] == 1
     assert "http://127.0.0.1:8000/good" in result["visited_urls"]
     assert any(item["category"] == "navigation" for item in result["findings"])
+
+
+def test_page_progress_callback_receives_successful_and_failed_pages(tmp_path, monkeypatch):
+    class CallbackBrowser:
+        def inspect(self, url, output_dir):
+            if url.endswith("/bad"):
+                raise TimeoutError("not available")
+            output_dir.mkdir(parents=True, exist_ok=True)
+            return {
+                "url": url, "title": "Home", "http_status": 200,
+                "page": {"text": "Home", "links": [
+                    {"text": "Bad", "href": "http://127.0.0.1:8000/bad"}
+                ], "buttons": [], "images": []},
+                "console_errors": [], "page_errors": [], "failed_requests": [], "screenshot": "page.png",
+            }
+
+    monkeypatch.setattr("bugscout.agent.explorer.BrowserController", CallbackBrowser)
+    reported = []
+    explore_local_site(
+        "http://127.0.0.1:8000/", tmp_path, on_page=reported.append,
+    )
+
+    assert len(reported) == 2
+    assert reported[0]["navigation_failed"] is False
+    assert reported[1]["navigation_failed"] is True

@@ -19,7 +19,7 @@ SENSITIVE_KEYS = {
     "client_secret", "clientsecret", "credential", "credentials", "set-cookie", "x-api-key",
 }
 _QUERY_SECRET = re.compile(
-    r"(?i)([?&][a-z0-9_.-]+=)[^&#\s]+"
+    r"(?i)((?:[?&]|\b)(?:authorization|cookie|password|passwd|secret|token|access_token|refresh_token|api_key|apikey|client_secret|credential|credentials)[a-z0-9_.-]*\s*=\s*)[^&#\s,;]+"
 )
 _BEARER = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+")
 _UUID = re.compile(r"(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b")
@@ -166,7 +166,7 @@ def normalize_findings(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]
         if key in grouped:
             grouped[key]["occurrence_count"] += 1
             continue
-        grouped[key] = {
+        normalized = {
             "id": key,
             "category": category,
             "title": title,
@@ -179,6 +179,11 @@ def normalize_findings(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]
             "status": "observed_not_manually_verified",
             "occurrence_count": 1,
         }
+        if candidate.get("recommended_fix"):
+            normalized["recommended_fix"] = sanitize_text(str(candidate["recommended_fix"]))[:1000]
+        if isinstance(candidate.get("action_sequence"), list):
+            normalized["action_sequence"] = sanitize_payload(candidate["action_sequence"][:20])
+        grouped[key] = normalized
     severity_order = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
     return sorted(
         grouped.values(),

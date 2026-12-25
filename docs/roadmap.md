@@ -26,8 +26,12 @@
 
 ## Phase 2 — The Brain: Constrained Autonomous Exploration
 
-**Status:** Bounded same-origin link exploration implemented; safe interactive actions and robust planner recovery remain.
+**Status:** Bounded same-origin exploration and local Ollama planning implemented. Phase 2 developer experience updates now add environment checks, page progress, and richer report summaries; broader interactive actions remain in Phase 7.
 
+- [x] CLI checks for Python, Playwright, Chromium, and local Ollama/model availability.
+- [x] Per-page terminal progress and explicit session completion details.
+- [x] HTML and Markdown project/session summaries, severity/category counts and affected URLs.
+- [x] Show evidence-backed reproduction sequences and recommendations when findings supply them.
 - [x] Typed page observations and bounded same-origin link exploration (rule-based first planner).
 - [x] Typed model decision and browser action contracts.
 - [x] Local Ollama planner adapter with strict JSON output.
