@@ -103,6 +103,22 @@ def write_report(
         lines.extend(f"- {_md(url)}" for url in summary["affected_urls"])
         lines.append("")
 
+    interaction_events = safe_observation.get("interaction_events", [])
+    if interaction_events or safe_observation.get("session", {}).get("interactive"):
+        lines.extend([
+            "## Safe interactions", "",
+            f"- Elements tested: {safe_observation.get('elements_tested', len(interaction_events))}",
+            f"- Successful: {safe_observation.get('successful_interactions', 0)}",
+            f"- Failed: {safe_observation.get('failed_interactions', 0)}",
+            f"- Blocked: {safe_observation.get('blocked_interactions', 0)}", "",
+        ])
+        if interaction_events:
+            lines.extend(["| Page | Control | Action | Result |", "|---|---|---|---|"])
+            for event in interaction_events[:100]:
+                lines.append("| " + " | ".join(_md(event.get(key, "")) for key in
+                    ("page", "label", "action", "status")) + " |")
+            lines.append("")
+
     project_map = safe_observation.get("project_map", {})
     if project_map:
         routes = project_map.get("routes", [])
@@ -290,6 +306,23 @@ def write_report(
         f"<tbody>{''.join(performance_rows)}</tbody></table></div></section>"
         if performance_rows else ""
     )
+    interaction_rows = []
+    interaction_events = safe_observation.get("interaction_events", [])
+    for event in interaction_events[:100]:
+        interaction_rows.append("<tr>" + "".join(
+            f"<td>{html.escape(str(event.get(key, '')))}</td>"
+            for key in ("page", "label", "action", "status")
+        ) + "</tr>")
+    interaction_section = (
+        "<section class='panel'><h2>Safe interactions</h2>"
+        f"<p>Tested: {html.escape(str(safe_observation.get('elements_tested', len(interaction_events))))}; "
+        f"successful: {html.escape(str(safe_observation.get('successful_interactions', 0)))}; "
+        f"failed: {html.escape(str(safe_observation.get('failed_interactions', 0)))}; "
+        f"blocked: {html.escape(str(safe_observation.get('blocked_interactions', 0)))}</p>"
+        "<div class='table-wrap'><table><thead><tr><th>Page</th><th>Control</th><th>Action</th><th>Result</th></tr></thead>"
+        f"<tbody>{''.join(interaction_rows)}</tbody></table></div></section>"
+        if session.get("interactive") else ""
+    )
     document = (
         "<!doctype html><html lang='en'><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"
@@ -329,6 +362,7 @@ def write_report(
         f"<div><h3>Affected URLs</h3><ul>{urls}</ul></div></div></section>"
         + responsive_section
         + performance_section
+        + interaction_section
         + "<section><h2>Findings</h2>"
         + ("".join(cards) if cards else "<article class='finding'>No deterministic findings were produced. This does not prove the application is defect-free.</article>")
         + "</section>"

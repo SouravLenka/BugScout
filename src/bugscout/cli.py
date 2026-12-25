@@ -63,6 +63,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--startup-timeout", type=float, default=45.0, help="Readiness timeout in seconds (max 180)")
     parser.add_argument("--max-pages", type=int, default=5, help="Maximum same-origin pages to inspect (1-10)")
     parser.add_argument("--max-actions", type=int, default=20, help="Maximum planner decisions (1-100)")
+    parser.add_argument("--interactive", action="store_true", help="Opt in to safe disclosure and tab interactions")
+    parser.add_argument("--max-interactions", type=int, default=10, help="Maximum safe interactions (0-20)")
     parser.add_argument("--max-seconds", type=float, default=120.0, help="Maximum exploration duration in seconds")
     parser.add_argument("--planner", choices=("rule", "ollama"), default="rule", help="Navigation planner; Ollama uses a local model only")
     parser.add_argument("--model", default="qwen2.5:3b", help="Local Ollama model name")
@@ -281,6 +283,9 @@ def main(argv: list[str] | None = None) -> int:
     if not 1 <= args.max_seconds <= 900:
         print("BugScout: --max-seconds must be between 1 and 900.", file=sys.stderr)
         return 2
+    if not 0 <= args.max_interactions <= 20:
+        print("BugScout: --max-interactions must be between 0 and 20.", file=sys.stderr)
+        return 2
     if not manifest.startup_proposals or not 0 <= args.proposal_index < len(manifest.startup_proposals):
         print("BugScout: selected startup proposal does not exist.", file=sys.stderr)
         return 2
@@ -299,6 +304,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  command: {' '.join(proposal.command)}")
     print(f"  working directory: {proposal.working_directory}")
     print(f"  target: {target_url}")
+    print(f"  interaction mode: {'enabled' if args.interactive else 'read-only'}")
+    if args.interactive:
+        print(f"  safe interaction budget: {args.max_interactions}")
     print("Project startup scripts can execute arbitrary code.")
     try:
         approval = input("Type YES to approve this exact launch: ")
@@ -342,6 +350,8 @@ def main(argv: list[str] | None = None) -> int:
             max_actions=args.max_actions,
             max_seconds=args.max_seconds,
             on_page=report_page_progress,
+            interactive=args.interactive,
+            max_interactions=args.max_interactions,
         )
         observations = [item["observation"] for item in exploration["pages"]]
         page_by_url = {}
@@ -375,6 +385,8 @@ def main(argv: list[str] | None = None) -> int:
                 "action_budget": exploration["action_budget"],
                 "time_budget_seconds": exploration["time_budget_seconds"],
                 "stop_reason": exploration["stop_reason"],
+                "interactive": bool(exploration.get("interactive", False)),
+                "interaction_budget": exploration.get("interaction_budget", 0),
             },
             "project_map": {
                 "routes": manifest.routes,
@@ -392,6 +404,11 @@ def main(argv: list[str] | None = None) -> int:
             "page_budget": exploration["page_budget"],
             "pages": exploration["pages"],
             "decisions": exploration["decisions"],
+            "interaction_events": exploration.get("interaction_events", []),
+            "elements_tested": exploration.get("elements_tested", 0),
+            "successful_interactions": exploration.get("successful_interactions", 0),
+            "failed_interactions": exploration.get("failed_interactions", 0),
+            "blocked_interactions": exploration.get("blocked_interactions", 0),
             "memory_file": exploration["memory_file"],
             "memory": {
                 "visited_url_count": len(exploration["memory"]["visited_urls"]),

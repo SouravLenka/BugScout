@@ -124,18 +124,20 @@
 
 ## Phase 7 — Safe Interactive Testing
 
-**Status:** Milestone 7A implemented on a feature branch: bounded interactive-element inventory and conservative risk classification. No controls are activated in this milestone.
+**Status:** Safe disclosure and ARIA tab interaction is implemented behind explicit `--interactive` opt-in. Generic and consequential controls remain unavailable.
+
+The approved architecture and implementation boundary are documented in [Phase 3 Safe Interaction Design](designs/phase3-safe-interactions.md).
 
 - [x] Discover visible links, buttons, form fields and control metadata from the DOM.
 - [x] Build a bounded, deduplicated interaction inventory with selectors and accessible labels where available.
 - [x] Classify controls as navigation candidates, approval required, blocked, or observe only.
 - [x] Keep destructive and externally consequential label patterns blocked.
 - [x] Add deterministic unit tests for classification and inventory bounds.
-- [ ] Add a policy-authorized, read-only menu/tab/accordion interaction adapter with fresh observation after each action.
-- [ ] Add explicit approval gates for state-changing controls and authentication boundaries.
+- [x] Add a policy-authorized disclosure/tab interaction adapter with fresh observation after each action.
+- [x] Keep the startup approval gate and block interaction at detected authentication boundaries.
 - [ ] Add synthetic form values with submission disabled by default.
-- [ ] Extend memory and reports with proposed, approved, blocked and verified interaction events.
+- [x] Extend memory and reports with interaction decisions and outcome events.
 - [ ] Add deterministic and local Ollama action planning with strict typed contracts and fallback.
-- [ ] Add seeded interactive fixtures and end-to-end safety regression tests.
+- [x] Add a local browser safety regression test for disclosure interaction and blocked POST requests.
 
-**Milestone 7A boundary:** inventory and risk classification only. No click, fill, select, submit, upload, download or other state-changing browser action is performed. Classification is a conservative hint, not proof that a control is safe.
+**Phase 3 boundary:** only well-classified disclosure and ARIA tab controls can be activated. No field entry, form submission, generic clicking, authentication, upload, download or remote navigation is performed.
